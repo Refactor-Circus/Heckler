@@ -16,9 +16,9 @@ depends on: 1
 files: src/Domains/Tracker/**, src/Heckler.php (extendTracker, fakeTracker), tests/Feature/Tracker/*, tests/Unit/Tracker/*, tests/Fixtures/Jira/*
 criteria: 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 62, 64 (JiraSignatureValidator), 92 (AdfRendererTest, JiraTrackerTest)
 
-- [ ] 2.1 Write tests: AdfRenderer, MarkdownRenderer (fences, escaping, mentions, auto-links), IssueBody, TrackerManager (jira, null, extend, unknown), NullTracker, JiraTracker on `Http::fake` (oauth token reuse, 401 refresh, basic, search JQL and sanitising dataset, empty terms, find/malformed/404/moved, create with labels and idempotency label and assignee and priority, findByIdempotencyKey, link, attach, comment returns id, redactIssue/redactComment, write guard refusals, 429 Retry-After, fail-fast config dataset), JiraSignatureValidator (valid, bad, missing, unknown method, no secret, rotated secret), FakeTracker assertions and transition
-- [ ] 2.2 Implement the contract, capability interfaces (incl. RedactsContent), enums, values, IssueBody, renderers, exceptions, TrackerManager (singleton) and `Tracker` binding, NullTracker, JiraTracker (+ auth, state mapping), JiraSignatureValidator, JiraWebhookParser, FakeTracker, `Heckler::extendTracker()` and `Heckler::fakeTracker()`
-- [ ] 2.3 Run composer test:unit; all green
+- [x] 2.1 Write tests: AdfRenderer, MarkdownRenderer (fences, escaping, mentions, auto-links), IssueBody, TrackerManager (jira, null, extend, unknown), NullTracker, JiraTracker on `Http::fake` (oauth token reuse, 401 refresh, basic, search JQL and sanitising dataset, empty terms, find/malformed/404/moved, create with labels and idempotency label and assignee and priority, findByIdempotencyKey, link, attach, comment returns id, redactIssue/redactComment, write guard refusals, 429 Retry-After, fail-fast config dataset), JiraSignatureValidator (valid, bad, missing, unknown method, no secret, rotated secret), FakeTracker assertions and transition
+- [x] 2.2 Implement the contract, capability interfaces (incl. RedactsContent), enums, values, IssueBody, renderers, exceptions, TrackerManager (singleton) and `Tracker` binding, NullTracker, JiraTracker (+ auth, state mapping), JiraSignatureValidator, JiraWebhookParser, FakeTracker, `Heckler::extendTracker()` and `Heckler::fakeTracker()`
+- [x] 2.3 Run composer test:unit; all green
 
 ## Group 3: Attachment domain
 depends on: 2

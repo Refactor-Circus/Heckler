@@ -8,6 +8,8 @@ use Closure;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Facade;
+use RefactorCircus\Heckler\Domains\Tracker\Enums\TrackerCapability;
+use RefactorCircus\Heckler\Domains\Tracker\Testing\FakeTracker;
 use RefactorCircus\Heckler\Support\Organization;
 use UnitEnum;
 
@@ -27,6 +29,8 @@ use UnitEnum;
  * @method static \RefactorCircus\Heckler\Heckler notifyUsing(?Closure $notifier)
  * @method static Closure|null notifier()
  * @method static bool notifiedByHost(Model $report, UnitEnum $from, UnitEnum $to)
+ * @method static \RefactorCircus\Heckler\Heckler extendTracker(string $name, Closure $creator)
+ * @method static FakeTracker fakeTracker(array<int, TrackerCapability> $capabilities = [], string $name = 'fake')
  *
  * @see \RefactorCircus\Heckler\Heckler
  */

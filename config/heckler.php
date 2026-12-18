@@ -352,7 +352,12 @@ return [
     | jira.timeout:         Request and connect timeouts, in seconds.
     | jira.auth.driver:     `oauth` (the default: client credentials, a
     |                       service account) or `basic` (an account's email
-    |                       and API token). Any other value fails.
+    |                       and API token). Any other value fails. OAuth and
+    |                       scoped API tokens go through the gateway with
+    |                       `cloud_id`; `basic` with no `cloud_id` calls
+    |                       `site_url` directly, as a classic (unscoped) API
+    |                       token needs. The OAuth token is cached under
+    |                       `auth.oauth.cache_key` for `auth.oauth.ttl`.
     | jira.webhook.secret:  The secret of the admin-registered webhook
     |                       (X-Hub-Signature). Without one, every delivery is
     |                       refused. `previous_secrets` accepts the old ones

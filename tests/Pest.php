@@ -128,3 +128,17 @@ function parityGaps(): array
         'mcp' => $root.'/Domains/*/Mcp/Requests/*.php',
     ], $internal);
 }
+
+/**
+ * A Jira REST response from tests/Fixtures/Jira, with overrides merged in.
+ *
+ * @param  array<array-key, mixed>  $overrides
+ * @return array<array-key, mixed>
+ */
+function jiraFixture(string $name, array $overrides = []): array
+{
+    /** @var array<array-key, mixed> $fixture */
+    $fixture = json_decode((string) file_get_contents(__DIR__.'/Fixtures/Jira/'.$name.'.json'), true, flags: JSON_THROW_ON_ERROR);
+
+    return array_replace_recursive($fixture, $overrides);
+}

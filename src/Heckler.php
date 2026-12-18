@@ -6,8 +6,13 @@ namespace RefactorCircus\Heckler;
 
 use Closure;
 use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Contracts\Container\Container;
 use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
+use RefactorCircus\Heckler\Domains\Tracker\Contracts\Tracker;
+use RefactorCircus\Heckler\Domains\Tracker\Enums\TrackerCapability;
+use RefactorCircus\Heckler\Domains\Tracker\Services\TrackerManager;
+use RefactorCircus\Heckler\Domains\Tracker\Testing\FakeTracker;
 use RefactorCircus\Heckler\Support\Organization;
 use RefactorCircus\Keystone\Packages\PackageRegistry;
 use UnitEnum;
@@ -271,5 +276,36 @@ class Heckler
     public function notifiedByHost(Model $report, UnitEnum $from, UnitEnum $to): bool
     {
         return $this->notifier !== null && ($this->notifier)($report, $from, $to) === true;
+    }
+
+    /**
+     * Register an issue tracker driver, chosen by naming it in
+     * `heckler.tracker.driver`. The closure is given the container and
+     * called on every resolve, so the driver reads its config per call:
+     *
+     *     Heckler::extendTracker('linear', fn (Container $app): Tracker => $app->make(LinearTracker::class));
+     *
+     * @param  Closure(Container): Tracker  $creator
+     */
+    public function extendTracker(string $name, Closure $creator): static
+    {
+        app(TrackerManager::class)->extend($name, $creator);
+
+        return $this;
+    }
+
+    /**
+     * Answer every tracker resolve with a recording fake, for tests, and
+     * return it. It supports only the capabilities given.
+     *
+     * @param  list<TrackerCapability>  $capabilities
+     */
+    public function fakeTracker(array $capabilities = [], string $name = 'fake'): FakeTracker
+    {
+        $fake = new FakeTracker($capabilities, $name);
+
+        app(TrackerManager::class)->swap($fake);
+
+        return $fake;
     }
 }
