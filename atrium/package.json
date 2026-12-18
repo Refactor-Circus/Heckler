@@ -10,7 +10,7 @@
   },
   "devDependencies": {
     "@nuxt/ui": "4.1.0",
-    "@refactor-circus/atrium": "github:refactor-circus/atrium#023cb5c3605d2400ca8e528c3eb783fd2d84eed3&path:ui/sdk",
+    "@refactor-circus/atrium": "github:refactor-circus/atrium#42d698160b40530de6e00994b95425f9eb852679&path:ui/sdk",
     "@types/node": "24.19.2",
     "@unhead/vue": "2.1.18",
     "@vue/test-utils": "2.6.0",

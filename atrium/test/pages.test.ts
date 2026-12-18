@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { VueWrapper } from '@vue/test-utils'
 import ReportPage from '../src/pages/reports/[report].vue'
 import ReportsPage from '../src/pages/reports/index.vue'
-import { chooseOption, clearAtriumData, hasTableRow, isChecked, mockAtriumApi, mountIntegration, reply, resetPackageApis, settle, tableCellText, tableHeaders, tableRow, toggle, useRouter, type PackageCall } from '@refactor-circus/atrium/testing'
+import { chooseOption, clearAtriumData, expectAccessible, hasTableRow, isChecked, mockAtriumApi, mountIntegration, reply, resetPackageApis, settle, tableCellText, tableHeaders, tableRow, toggle, type PackageCall, useRouter } from '@refactor-circus/atrium/testing'
 import { callsTo, inboxed, mockHeckler, page, screenFor, sent } from './heckler'
 
 /*
@@ -73,6 +73,8 @@ describe('the heckler.reports screen, for view-any holders', () => {
     expect(tableCellText(old, 'Age')).toBe('3 d Overdue')
     expect(wrapper.find('[data-testid="heckler-overdue-FR-NEW"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="heckler-report-row-FR-NEW"]').attributes('href')).toBe('/heckler/reports/FR-NEW')
+
+    await expectAccessible(wrapper)
   })
 
   it('filters by status, type, priority and overdue', async () => {
@@ -86,6 +88,8 @@ describe('the heckler.reports screen, for view-any holders', () => {
     await settle()
 
     expect(callsTo(calls, 'GET', '/reports').at(-1)?.query).toEqual({ all: '1', status: 'flagged', type: 'bug', priority: 'urgent', overdue: '1' })
+
+    await expectAccessible(wrapper)
   })
 
   it('approves the selected reports, saying what was done and what was refused', async () => {
@@ -105,6 +109,8 @@ describe('the heckler.reports screen, for view-any holders', () => {
     expect(callsTo(calls, 'POST', '/reports/{report}/approve').map(call => call.path)).toEqual(['/reports/FR-NEW/approve', '/reports/FR-OLD/approve'])
     expect(wrapper.find('[data-testid="heckler-bulk-outcome"]').text()).toBe('Approved 1 report for filing. These could not be: FR-OLD (You may not review reports.).')
     expect(live(wrapper)).toContain('FR-OLD (You may not review reports.)')
+
+    await expectAccessible(wrapper)
   })
 
   it('dismisses the selected reports from a dialog, with the public note', async () => {
@@ -125,6 +131,8 @@ describe('the heckler.reports screen, for view-any holders', () => {
     expect(callsTo(calls, 'POST', '/reports/{report}/dismiss')[0]?.body).toEqual({ public_note: 'Thanks, this is how it is meant to work.' })
     expect(wrapper.find('[data-testid="heckler-bulk-outcome"]').text()).toBe('Dismissed 1 report.')
     expect(document.querySelector('[data-testid="heckler-bulk-dismiss-form"]')).toBeNull()
+
+    await expectAccessible(wrapper)
   })
 })
 
@@ -143,6 +151,8 @@ describe('the heckler.reports screen, for everyone else', () => {
     expect(wrapper.find('[data-testid="heckler-inbox-filters"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="heckler-bulk"]').exists()).toBe(false)
     expect(hasTableRow(wrapper, 'heckler-report-row-FR-DONE')).toBe(false)
+
+    await expectAccessible(wrapper)
   })
 
   it('says so when nothing was sent', async () => {
@@ -150,6 +160,8 @@ describe('the heckler.reports screen, for everyone else', () => {
     const wrapper = await mountReports()
 
     expect(wrapper.find('[data-testid="heckler-mine-empty"]').exists()).toBe(true)
+
+    await expectAccessible(wrapper)
   })
 })
 
@@ -163,6 +175,8 @@ describe('the heckler.report screen, for its sender', () => {
     expect(wrapper.find('[data-testid="heckler-report-note"]').text()).toBe('We are looking into it.')
     expect(wrapper.find('[data-testid="heckler-report-triage"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="heckler-report-review"]').exists()).toBe(false)
+
+    await expectAccessible(wrapper)
   })
 
   it('gives and withdraws consent, and says so', async () => {
@@ -180,6 +194,8 @@ describe('the heckler.report screen, for its sender', () => {
     expect(callsTo(calls, 'PATCH', '/reports/{report}/consent')[0]?.body).toEqual({ contact_consent: true })
     expect(isChecked(wrapper, 'heckler-report-consent')).toBe(true)
     expect(live(wrapper)).toBe('You will be told when the status changes.')
+
+    await expectAccessible(wrapper)
   })
 
   it('says a report it cannot see is not found', async () => {
@@ -187,6 +203,8 @@ describe('the heckler.report screen, for its sender', () => {
     const wrapper = await mountReport('FR-NOPE')
 
     expect(wrapper.find('[data-testid="heckler-report-missing"]').text()).toContain('Report not found')
+
+    await expectAccessible(wrapper)
   })
 })
 
@@ -205,6 +223,8 @@ describe('the heckler.report screen, for reviewers', () => {
     expect(wrapper.find('[data-testid="heckler-report-issue-link"]').text()).toBe('PROJ-42')
     expect(wrapper.find('[data-testid="heckler-report-issue-link"]').attributes('href')).toBe('https://example.atlassian.net/browse/PROJ-42')
     expect(wrapper.find('[data-testid="heckler-report-consent-card"]').exists()).toBe(false)
+
+    await expectAccessible(wrapper)
   })
 
   it('approves with only the overrides changed, from a dialog', async () => {
@@ -224,6 +244,8 @@ describe('the heckler.report screen, for reviewers', () => {
     expect(callsTo(calls, 'POST', '/reports/{report}/approve')[0]?.body).toEqual({ summary: 'Export on orders is broken' })
     expect(wrapper.find('[data-testid="heckler-report-outcome"]').text()).toBe('FR-01JFEEDBACK0001 was approved and is being filed.')
     expect(live(wrapper)).toBe('FR-01JFEEDBACK0001 was approved and is being filed.')
+
+    await expectAccessible(wrapper)
   })
 
   it('keeps the dialog open with the field error beside the field', async () => {
@@ -240,6 +262,9 @@ describe('the heckler.report screen, for reviewers', () => {
 
     expect(document.querySelector('[data-testid="heckler-approve-form"]')).not.toBeNull()
     expect(live(wrapper)).toBe('The duplicate of field is required when decision is duplicate.')
+
+    // The page behind the open dialog is hidden from assistive technology.
+    await expectAccessible(document.querySelector('[role="dialog"]')!)
   })
 
   it('says a refusal in text', async () => {
@@ -250,6 +275,8 @@ describe('the heckler.report screen, for reviewers', () => {
     await settle()
 
     expect(wrapper.find('[data-testid="heckler-report-outcome"]').text()).toBe('You may not review reports.')
+
+    await expectAccessible(wrapper)
   })
 
   it('retries a failed report', async () => {
@@ -262,6 +289,8 @@ describe('the heckler.report screen, for reviewers', () => {
 
     expect(callsTo(calls, 'POST', '/reports/{report}/retry')).toHaveLength(1)
     expect(live(wrapper)).toBe('FR-01JFEEDBACK0001 was sent back through the pipeline.')
+
+    await expectAccessible(wrapper)
   })
 
   it('dismisses with a reason and a public note, from a dialog', async () => {
@@ -284,5 +313,7 @@ describe('the heckler.report screen, for reviewers', () => {
     expect(callsTo(calls, 'POST', '/reports/{report}/dismiss')[0]?.body).toEqual({ reason: 'Not a defect', public_note: 'Works as designed.' })
     expect(wrapper.find('[data-testid="heckler-report-note"]').text()).toBe('Works as designed.')
     expect(wrapper.find('[data-testid="heckler-report-status"]').text()).toBe('Closed')
+
+    await expectAccessible(wrapper)
   })
 })

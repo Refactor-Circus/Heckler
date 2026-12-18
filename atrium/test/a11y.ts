@@ -1,10 +1,7 @@
-import axe from 'axe-core'
-
 /*
- * Accessibility helpers for the Heckler suites (criterion 87).
+ * Accessibility helpers for the Heckler suites (criterion 87); axe-core
+ * runs through Atrium's expectAccessible().
  *
- * - `axeViolations(root)` runs axe-core on a mounted tree at the WCAG 2.2 AA
- *   tag set and returns what it found, as `rule: target` lines.
  * - `tabbables(root)` lists what Tab reaches, in order.
  * - `await press(element, key)` is a key press as a browser performs it: keydown
  *   (and keyup) on the focused element, then, unless a handler prevented it,
@@ -12,14 +9,6 @@ import axe from 'axe-core'
  *   Enter in a text field submits its form). happy-dom fires the events but
  *   performs no default action, so this does what the browser would.
  */
-
-export const WCAG22AA = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']
-
-export async function axeViolations(root: Element): Promise<string[]> {
-  const results = await axe.run(root, { runOnly: { type: 'tag', values: WCAG22AA } })
-
-  return results.violations.flatMap(violation => violation.nodes.map(node => `${violation.id}: ${node.target.join(' ')} (${node.failureSummary ?? violation.help})`))
-}
 
 const FOCUSABLE = 'a[href], button, input, select, textarea, [tabindex]'
 

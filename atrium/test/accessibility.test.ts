@@ -3,20 +3,21 @@ import type { VueWrapper } from '@vue/test-utils'
 import HecklerSend from '../src/components/HecklerSend.vue'
 import ReportPage from '../src/pages/reports/[report].vue'
 import ReportsPage from '../src/pages/reports/index.vue'
-import { clearAtriumData, mockAtriumApi, mountIntegration, reply, resetPackageApis, settle, useRouter, type PackageCall } from '@refactor-circus/atrium/testing'
-import { axeViolations, press, tabbables } from './a11y'
+import { clearAtriumData, expectAccessible, mockAtriumApi, mountIntegration, reply, resetPackageApis, settle, useRouter, type PackageCall } from '@refactor-circus/atrium/testing'
+import { press, tabbables } from './a11y'
 import { inboxed, mockHeckler, options, page, screenFor, sent } from './heckler'
 
 /*
  * WCAG 2.2 AA (criterion 87): axe-core finds nothing at the wcag2a, wcag2aa,
- * wcag21a, wcag21aa and wcag22aa tags on the widget and on both screens, in
- * each of their states; status is said in words; every screen has its
+ * wcag21a, wcag21aa and wcag22aa tags (Atrium's expectAccessible()) on the
+ * widget and on both screens, in each of their states; status is said in words; every screen has its
  * polite live region; and a dialog takes focus, closes on Esc and gives
  * focus back to the button that opened it.
  *
- * axe-core in happy-dom has no layout: contrast (1.4.3, 1.4.11), target
- * size (2.5.8), reflow (1.4.10), text spacing (1.4.12) and focus not
- * obscured (2.4.11) are checked by hand; build.md lists them.
+ * axe-core in happy-dom has no layout: contrast (1.4.3, 1.4.11) is checked
+ * by Atrium's browser accessibility job, and target size (2.5.8), reflow
+ * (1.4.10), text spacing (1.4.12) and focus not obscured (2.4.11) by hand;
+ * build.md lists them.
  */
 
 const { api } = vi.hoisted(() => ({
@@ -52,7 +53,7 @@ describe('axe-core at WCAG 2.2 AA', () => {
     const wrapper = await mount(HecklerSend, '/')
 
     expect(wrapper.find('[data-testid="heckler-send-screenshots"]').exists()).toBe(true)
-    expect(await axeViolations(wrapper.element as Element)).toEqual([])
+    await expectAccessible(wrapper.element)
   })
 
   it('finds nothing on the widget showing its errors', async () => {
@@ -62,7 +63,7 @@ describe('axe-core at WCAG 2.2 AA', () => {
     await wrapper.find('[data-testid="heckler-send-form"]').trigger('submit')
     await settle()
     expect(wrapper.text()).toContain('Write at least 10 characters')
-    expect(await axeViolations(wrapper.element as Element)).toEqual([])
+    await expectAccessible(wrapper.element)
 
     const textarea = wrapper.find('textarea').element as HTMLTextAreaElement
 
@@ -72,7 +73,7 @@ describe('axe-core at WCAG 2.2 AA', () => {
     await settle()
     expect(wrapper.text()).toContain('The selected type is invalid.')
     expect(wrapper.text()).toContain('Choose at most 3 screenshots.')
-    expect(await axeViolations(wrapper.element as Element)).toEqual([])
+    await expectAccessible(wrapper.element)
   })
 
   it('finds nothing on the widget once sent', async () => {
@@ -86,7 +87,7 @@ describe('axe-core at WCAG 2.2 AA', () => {
     await settle()
 
     expect(wrapper.find('[data-testid="heckler-send-sent"]').exists()).toBe(true)
-    expect(await axeViolations(wrapper.element as Element)).toEqual([])
+    await expectAccessible(wrapper.element)
   })
 
   it('finds nothing on the inbox', async () => {
@@ -94,7 +95,7 @@ describe('axe-core at WCAG 2.2 AA', () => {
     const wrapper = await mount(ReportsPage, '/heckler/reports')
 
     expect(wrapper.find('[data-testid="heckler-inbox"]').exists()).toBe(true)
-    expect(await axeViolations(document.body)).toEqual([])
+    await expectAccessible(document.body)
   })
 
   it('finds nothing on My reports', async () => {
@@ -102,7 +103,7 @@ describe('axe-core at WCAG 2.2 AA', () => {
     const wrapper = await mount(ReportsPage, '/heckler/reports')
 
     expect(wrapper.find('[data-testid="heckler-mine"]').exists()).toBe(true)
-    expect(await axeViolations(document.body)).toEqual([])
+    await expectAccessible(document.body)
   })
 
   it('finds nothing on a report as its sender sees it', async () => {
@@ -110,7 +111,7 @@ describe('axe-core at WCAG 2.2 AA', () => {
     const wrapper = await mount(ReportPage, '/heckler/reports/FR-01JFEEDBACK0001')
 
     expect(wrapper.find('[data-testid="heckler-report-consent"]').exists()).toBe(true)
-    expect(await axeViolations(document.body)).toEqual([])
+    await expectAccessible(document.body)
   })
 
   it('finds nothing on a report as a reviewer sees it, nor in its open dialog', async () => {
@@ -118,13 +119,13 @@ describe('axe-core at WCAG 2.2 AA', () => {
     const wrapper = await mount(ReportPage, '/heckler/reports/FR-01JFEEDBACK0001')
 
     expect(wrapper.find('[data-testid="heckler-report-triage"]').exists()).toBe(true)
-    expect(await axeViolations(document.body)).toEqual([])
+    await expectAccessible(document.body)
 
     await wrapper.find('[data-testid="heckler-report-approve"]').trigger('click')
     await settle()
 
     expect(document.querySelector('[role="dialog"]')).not.toBeNull()
-    expect(await axeViolations(document.querySelector('[role="dialog"]')!)).toEqual([])
+    await expectAccessible(document.querySelector('[role="dialog"]')!)
   })
 })
 

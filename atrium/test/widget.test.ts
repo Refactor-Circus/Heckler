@@ -3,7 +3,7 @@ import type { VueWrapper } from '@vue/test-utils'
 import HecklerSend from '../src/components/HecklerSend.vue'
 import HecklerSendAction from '../src/components/HecklerSendAction.vue'
 import { useAtrium } from '@refactor-circus/atrium'
-import { clearAtriumData, isChecked, mockAtriumApi, mountIntegration, reply, resetPackageApis, settle, withSetup, type PackageCall } from '@refactor-circus/atrium/testing'
+import { clearAtriumData, expectAccessible, isChecked, mockAtriumApi, mountIntegration, reply, resetPackageApis, settle, type PackageCall, withSetup } from '@refactor-circus/atrium/testing'
 import { press, tabbables, type } from './a11y'
 import { callsTo, mockHeckler, options, screenFor, sent } from './heckler'
 import type { HecklerOptions } from '../src/components/api'
@@ -81,6 +81,8 @@ describe('the heckler.send widget', () => {
     expect(wrapper.text()).toContain('Tell me when the status of this report changes')
     expect(wrapper.text()).toContain('We use your account\'s contact details only for these updates')
     expect(wrapper.find('[data-testid="heckler-send-screenshots"]').exists()).toBe(false)
+
+    await expectAccessible(wrapper)
   })
 
   it('offers a screenshot picker only while attachments are on', async () => {
@@ -92,6 +94,8 @@ describe('the heckler.send widget', () => {
     expect(input.accept).toBe('image/png,image/jpeg,image/webp')
     expect(wrapper.find(`label[for="${input.id}"]`).text()).toBe('Screenshots (optional)')
     expect(wrapper.text()).toContain('Up to 2 PNG, JPEG or WebP images.')
+
+    await expectAccessible(wrapper)
   })
 
   it('sends the type, message, consent and page, then says the reference and resets', async () => {
@@ -110,6 +114,8 @@ describe('the heckler.send widget', () => {
     expect(live(wrapper)).toBe('Thank you. Your feedback was sent as FR-NEW.')
     expect(message(wrapper).value).toBe('')
     expect(isChecked(wrapper, 'heckler-send-consent')).toBe(false)
+
+    await expectAccessible(wrapper)
   })
 
   it('sends screenshots as multipart', async () => {
@@ -130,6 +136,8 @@ describe('the heckler.send widget', () => {
     expect(call.headers.get('content-type')).toContain('multipart/form-data')
     expect(String(call.body)).toContain('name="attachments[]"; filename="screen.png"')
     expect(String(call.body)).toContain('Here is what I see on the page.')
+
+    await expectAccessible(wrapper)
   })
 
   it('says a message that is too short beside the field, and sends nothing', async () => {
@@ -147,6 +155,8 @@ describe('the heckler.send widget', () => {
     expect(textarea.getAttribute('aria-invalid')).toBe('true')
     expect(described).toContain('Write at least 20 characters, so the team can act on it.')
     expect(live(wrapper)).toBe('Your feedback could not be sent. Check the fields marked and try again.')
+
+    await expectAccessible(wrapper)
   })
 
   it('puts the server\'s field errors beside their fields', async () => {
@@ -160,6 +170,8 @@ describe('the heckler.send widget', () => {
     expect(wrapper.text()).toContain('That message is already logged as FR-OLD.')
     expect(message(wrapper).getAttribute('aria-invalid')).toBe('true')
     expect(wrapper.find('[data-testid="heckler-send-failed"]').text()).toContain('Check the fields marked')
+
+    await expectAccessible(wrapper)
   })
 
   it.each([
@@ -205,6 +217,8 @@ describe('the heckler.send widget by keyboard alone', () => {
 
     expect(callsTo(calls, 'POST', '/reports')[0]?.body).toEqual({ type: 'bug', message: 'Keyboard only, this still reaches the team.', contact_consent: true, page: '/dashboards/home' })
     expect(live(wrapper)).toBe('Thank you. Your feedback was sent as FR-KEYS.')
+
+    await expectAccessible(wrapper)
   })
 })
 
@@ -233,6 +247,8 @@ describe('the heckler.send shell action', () => {
     expect(callsTo(calls, 'POST', '/reports')[0]?.body).toEqual({ type: 'other', message: 'The export button does nothing.', contact_consent: false, page: '/heckler/reports' })
     expect(wrapper.find('[data-testid="heckler-send-sent"]').text()).toContain('Your feedback was sent as FR-TOP.')
     expect(wrapper.emitted('close')).toBeUndefined()
+
+    await expectAccessible(wrapper)
   })
 
   it('emits close when the reporter closes it', async () => {
@@ -242,5 +258,7 @@ describe('the heckler.send shell action', () => {
 
     expect(wrapper.find('[data-testid="heckler-send-action-close"]').text()).toBe('Close')
     expect(wrapper.emitted('close')).toHaveLength(1)
+
+    await expectAccessible(wrapper)
   })
 })
