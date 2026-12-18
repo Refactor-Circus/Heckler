@@ -557,6 +557,60 @@ Status: done. `composer test` green (PHPStan 0 errors, Pint passed, type coverag
 - Nothing in the group is left undone. No network call: the tracker is `fakeTracker()`, mail goes to the `array` transport.
 - Group 10: see the unsubscribe route note above. Group 11: README privacy section should say other people's comments, issue history and the vendor's backups are out of reach (AC 73), and document `notified_statuses` once-per-status behaviour and the List-Unsubscribe headers.
 
+## Group 10: OpenAPI, TypeScript client, Atrium module
+
+Status: done. `composer test` green (PHPStan 0 errors, Pint passed, type coverage 100.0%, Pest 935 passed / 2883 assertions; 10 of them in OpenApiTest and AtriumModuleTest). In `atrium/`: `pnpm typecheck` clean, `pnpm test` 5 files / 46 tests passed, `pnpm build` writes `dist/atrium/` (deterministic: a second build is byte-identical). `composer client:generate` runs end to end and reproduces the committed `openapi.json`, `client/src/schema.d.ts`, `client/dist` and `client/openapi.sha256` byte for byte. The atrium gates also pass with `client/node_modules` absent, as in the `ui` CI job.
+
+### Files added or changed
+
+- `openapi.json` (Scramble export: 10 operations, the nine Heckler routes and Keen's `/history`; server `http://localhost/api/heckler`)
+- `client/` (`@refactor-circus/heckler-client`): `package.json`, `package-lock.json`, `tsconfig.json`, `src/index.ts`, generated `src/schema.d.ts`, built `dist/index.{js,d.ts}` (committed, as Tarmac does), `openapi.sha256`
+- `bin/client-stamp.php` (Tarmac's), and `composer.json`'s `client:generate` gains its last step `@php bin/client-stamp.php` (scripts only, no dependency change)
+- `workbench/app/Providers/WorkbenchServiceProvider.php`: Tarmac's Scramble configuration (fixed host, prefix as `api_path`, no cache, title/version/description) and the transformer that replaces `ReportResource` and `AttachmentResource` component schemas with their own `schema()`
+- `atrium/`: `package.json` (Tarmac's dev dependencies, same SDK pin `github:refactor-circus/atrium#015c12fd…&path:ui/sdk`, plus `axe-core` 4.14.1), `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `tsconfig.json` (with the `openapi-fetch` path of MODULES.md §6, since sources import types from `client/src/index.ts`), `vite.config.ts`, generated `auto-imports.d.ts`, `components.d.ts`
+  - `src/atrium.ts`, `src/atrium.css`, `src/env.d.ts`, `src/routes.ts`, `src/integration.json`, `src/locales/heckler.en.json`
+  - `src/components/api.ts` (types from the client, `HecklerOptions`, `hecklerOptions()`, status lists, `fieldErrors()`/`firstError()`/`messageOf()`/`statusOf()`), `src/components/HecklerSend.vue` (the widget), `src/components/HecklerLive.vue` (the polite live region)
+  - `src/pages/reports/index.vue` (Feedback: inbox or My reports), `src/pages/reports/[report].vue` (one report)
+  - `test/setup.ts`, `test/heckler.ts` (fixtures, `screenFor()`, `mockHeckler()`), `test/a11y.ts` (`axeViolations()`, `tabbables()`, `press()`, `type()`), `test/integration.test.ts`, `test/nuxt-ui-guard.test.ts`, `test/widget.test.ts`, `test/pages.test.ts`, `test/accessibility.test.ts`
+- `dist/atrium/` (`atrium.js`, `atrium.css`, `chunks/`, `build.json`, `integration.json`), committed
+- `tests/Feature/OpenApiTest.php`, `tests/Feature/AtriumModuleTest.php`
+- `.gitattributes`: `/atrium export-ignore` (MODULES.md step 7; `dist/` and `client/` ship)
+- `.github/workflows/tests.yml`: unchanged. The scaffold already holds Tarmac's `client` and `ui` jobs, which this group's files now satisfy.
+
+### Public APIs for later groups
+
+- Client: `createHecklerClient(options: ClientOptions & { baseUrl })` → `HecklerClient` (`Client<paths>`); types `Report`, `Attachment`, `PublicStatus`, `ReportStatus`, `SendFeedback`, `ApproveReport`, `DismissReport`, `paths`, `components`; const `PUBLIC_STATUSES`. `baseUrl` is the host's `heckler.routes.prefix` URL.
+- Atrium: module key `heckler`; nav item "Feedback" → `/heckler/reports`; screens `heckler.reports` (list, `/heckler/reports`) and `heckler.report` (detail, `/heckler/reports/:report`); widget `heckler.send`. The `heckler.reports` screen's options: `types` (`$config atrium.integrations.heckler.types`, string-map, default the five shipped types), `default_type`, `message_min_length`, `message_max_length` (from `heckler.submissions.*`), `attachments` (`heckler.attachments.enabled`, default false), `max_files`.
+- Regenerate after any route, request or resource change: `composer client:generate`, then `pnpm build` in `atrium/` (the client's `src` is a build input), and commit `openapi.json`, `client/`, `dist/atrium/`.
+
+### Decisions (decided during build, pending owner review)
+
+1. **The widget reads its options from the `heckler.reports` screen.** Atrium's widget declarations carry no options, so the widget asks `atrium.screens.show` for `heckler.reports` (as the pages do) and reads `options` there. Without them it falls back to the shipped defaults.
+2. **Type labels come from `atrium.integrations.heckler.types`, defaulting to the five shipped types.** `$config` casts cannot read `heckler.types` (a map of arrays). A host that adds or renames a type in `heckler.types` must list it there too (`['bug' => 'Bug', ...]`), else the widget offers the defaults and the API refuses an unknown one with a 422 beside the field. Group 11 / README: worth one line.
+3. **Inbox or My reports is decided by the API, not by a permission list.** Atrium gives modules no abilities. The page asks `GET /reports?all=1`; a 403 means no `view-any`, and it lists the caller's own reports. Booleans go as `1` (`all=1`, `overdue=1`): Laravel's `boolean` rule refuses `true`.
+4. **`manage` cannot be known client-side, so review controls show to every `view-any` holder.** Approve, retry and dismiss (and the bulk ones) are enabled by status (`APPROVABLE`, `RETRYABLE`, `DISMISSABLE`, mirroring `ReportStatus`); a 403 is said in text ("You may not review reports."). A future `meta.abilities` on the show/index answer would let the module hide them.
+5. **Bulk approve and dismiss loop over the selection**, one request per report (there is no bulk endpoint), and report what was done and which references were refused and why. Bulk dismiss opens a dialog for the reason and the public note, applied to each.
+6. **The public note is set through approve or dismiss** (their `public_note`), the only API that writes it.
+7. **The module reaches the API through `useAtriumIntegration('heckler')`, typed by the client's generated `paths`, and imports its types from `client/src/index.ts` (type-only)**, as Tarmac does. It does not call `createHecklerClient` at run time: that entry's `openapi-fetch` import would resolve from `client/`, which the `ui` job does not install, and the client it builds is the same `openapi-fetch` client Atrium's factory makes.
+8. **`page` is the current route's path, without the query string**, which could hold private values.
+9. **The unsubscribe route (`Route::match(['GET','POST'])`) is documented once, by GET**: Scramble documents a route by its first method. OpenApiTest checks the documented method is one of the route's.
+10. **The type picker is a radio group** (five visible options, arrow keys move and pick), not a select. Its `UFormField` has no `name`: with one, Reka adds a hidden unlabelled `<input>` that axe flags (`label`).
+
+### Deviations
+
+- None from the listed standards. (The module's code is outside the PHP standards; it follows Atrium's MODULES.md and Tarmac.)
+
+### Accessibility (AC 87): what is tested and what is checked by hand
+
+- Tested (vitest + axe-core 4.14.1, `runOnly` tags `wcag2a, wcag2aa, wcag21a, wcag21aa, wcag22aa`, zero violations): the widget blank (screenshots on), with client and server errors, and after sending; the inbox; My reports; a report as its sender sees it; a report as a reviewer sees it and its open approve dialog. Also: labels by `for`/legend, errors beside fields via `aria-invalid` + `aria-describedby`, a `role="status"` `aria-live="polite"` region on all three, statuses and "Overdue" as text, a keyboard-only send (Tab order, arrow key picks a type, Space ticks consent, Enter sends), and a dialog that takes focus, closes on Esc and returns focus to its trigger. happy-dom performs no default key actions, so `test/a11y.ts`'s `press()` performs the browser's (button activation, implicit submit) unless a handler prevented it.
+- Checked only by hand (axe in happy-dom has no layout, so these rules are incomplete or not run): contrast 1.4.3 and 1.4.11 (Nuxt UI under Atrium's theme); target size 2.5.8 (checkboxes and radios are set to `size-6`, links `min-h-6`, buttons are Nuxt UI `md`, 32px); reflow at 320 CSS px 1.4.10; text spacing 1.4.12; focus visible 2.4.7 (Nuxt UI's `focus-visible` outlines) and focus not obscured 2.4.11; consistent help 3.2.6 (the host places the widget). No manual pass has been made in a browser yet.
+
+### Left undone / notes
+
+- Nothing in the group is left undone. No network call: the module's tests mock Atrium's and Heckler's APIs. Vitest prints a few `DOMException [AbortError]` lines at teardown (happy-dom aborting a pending request when the window closes); they fail nothing.
+- Scramble infers `StoreReportRequest.metadata` as an array of strings (it is a string map); the generated type is loose there. The module does not send metadata.
+- Group 11 / README: the client is `@refactor-circus/heckler-client` with `createHecklerClient({ baseUrl })`, the widget key is `heckler.send`, the screens are as above (already as Group 11 assumed).
+
 ## Group 11: Docs
 
 Status: done (11.1, 11.2). 11.3, the full `composer test` gate, is left to the coordinator, because Group 10 ran Testbench in the same worktree at the same time. Run here: `vendor/bin/pest tests/Unit/DocsTest.php` (37 passed / 184 assertions), `vendor/bin/pest tests/Unit` (106 passed / 328 assertions), `vendor/bin/pint tests/Unit/DocsTest.php` (passed). PHPStan does not cover `tests/`; DocsTest is fully typed for type coverage.

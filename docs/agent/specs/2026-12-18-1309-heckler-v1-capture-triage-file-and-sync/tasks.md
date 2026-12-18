@@ -88,9 +88,9 @@ depends on: 9
 files: openapi.json, client/**, atrium/**, dist/atrium/**, workbench/app/Providers/WorkbenchServiceProvider.php, tests/Feature/OpenApiTest.php, tests/Feature/AtriumModuleTest.php, .github/workflows/tests.yml
 criteria: 33, 86, 87
 
-- [ ] 10.1 Write tests: OpenApiTest (document matches the routes), AtriumModuleTest (integration.json, build hash); in atrium/: component tests with axe-core at wcag22aa for the widget and both screens, keyboard-only submit
-- [ ] 10.2 Implement `composer client:generate` output, the client package, the Atrium module (nav, inbox and my reports, report screen, `heckler.send` widget), build dist/atrium
-- [ ] 10.3 Run composer test:unit and the atrium tests; all green
+- [x] 10.1 Write tests: OpenApiTest (document matches the routes), AtriumModuleTest (integration.json, build hash); in atrium/: component tests with axe-core at wcag22aa for the widget and both screens, keyboard-only submit
+- [x] 10.2 Implement `composer client:generate` output, the client package, the Atrium module (nav, inbox and my reports, report screen, `heckler.send` widget), build dist/atrium
+- [x] 10.3 Run composer test:unit and the atrium tests; all green
 
 ## Group 11: Docs
 depends on: 10

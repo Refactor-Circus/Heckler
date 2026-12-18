@@ -1,0 +1,13 @@
+{
+  "key": "heckler",
+  "shared_api": "2.0",
+  "root": "../../atrium",
+  "inputs": [
+    "src",
+    "../client/src",
+    "package.json",
+    "vite.config.ts",
+    "pnpm-lock.yaml"
+  ],
+  "hash": "25ab4f649b80990dacfed078d2163860ced53da3211600f7b640b99540cc4490"
+}

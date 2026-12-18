@@ -101,7 +101,8 @@
         "client:generate": [
             "@php vendor/bin/testbench scramble:export --path=openapi.json",
             "npm --prefix client ci",
-            "npm --prefix client run generate"
+            "npm --prefix client run generate",
+            "@php bin/client-stamp.php"
         ],
         "clear": [
             "@php vendor/bin/testbench package:purge-skeleton --ansi"
