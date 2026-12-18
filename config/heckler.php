@@ -638,6 +638,34 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Keen history
+    |--------------------------------------------------------------------------
+    |
+    | Whether Heckler serves its history, read from Keen's audit log, on its
+    | own surfaces. Both are signed-in surfaces (the JSON API behind
+    | `routes.middleware`, the MCP server behind its auth), so both are on by
+    | default. Read strictly: only the boolean true serves. Keen's
+    | `keen.history.enabled` still switches every package's history off.
+    |
+    | history.routes: GET {routes.prefix}/history (heckler.history.index) in
+    |                 Heckler's route group (HECKLER_KEEN_HISTORY_ROUTES).
+    |                 Read when the routes load: re-run route:cache after
+    |                 changing it.
+    | history.mcp:    list-heckler-history-tool on Heckler's MCP server
+    |                 (HECKLER_KEEN_HISTORY_MCP), offered while auditing is
+    |                 on.
+    |
+    */
+
+    'keen' => [
+        'history' => [
+            'routes' => filter_var(env('HECKLER_KEEN_HISTORY_ROUTES', true), FILTER_VALIDATE_BOOLEAN),
+            'mcp' => filter_var(env('HECKLER_KEEN_HISTORY_MCP', true), FILTER_VALIDATE_BOOLEAN),
+        ],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Cortex
     |--------------------------------------------------------------------------
     |

@@ -53,9 +53,9 @@ it('documents every section of its config with a banner', function (): void {
     expect(array_keys($config))->toBe([
         'enabled', 'pseudonym_key', 'reference_prefix', 'types', 'submissions', 'rate_limit', 'context',
         'attachments', 'redaction', 'filing', 'pipeline', 'triage', 'tracker', 'public_status', 'sync',
-        'notifications', 'sla', 'reporter', 'retention', 'tables', 'database', 'impex', 'audit', 'cortex',
+        'notifications', 'sla', 'reporter', 'retention', 'tables', 'database', 'impex', 'audit', 'keen', 'cortex',
         'routes', 'mcp', 'authorization', 'abilities', 'policies',
-    ])->and(substr_count($source, '|--------------------------------------------------------------------------'))->toBeGreaterThanOrEqual(2 * 27);
+    ])->and(substr_count($source, '|--------------------------------------------------------------------------'))->toBeGreaterThanOrEqual(2 * 28);
 });
 
 it('defaults to the safe values', function (): void {

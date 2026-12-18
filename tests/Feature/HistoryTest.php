@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
 use Laravel\Mcp\Server\Tool;
 use Laravel\Mcp\Server\Transport\FakeTransporter;
@@ -15,16 +16,19 @@ use RefactorCircus\Keen\Facades\Keen;
 use RefactorCircus\Keystone\Testing\FakePermissions;
 
 /*
- * Keen's audit of Heckler (criterion 82) and Cortex's pull of its tools
- * (criterion 84).
+ * Keen's audit of Heckler (criterion 82), the history Heckler serves
+ * through Keen 4 on its own route group and MCP server, and Cortex's pull
+ * of its tools (criterion 84).
  */
+
+uses(RebootsWithConfig::class);
 
 beforeEach(function (): void {
     fakePipeline();
 });
 
 /**
- * The history tool Keen adds to Heckler's server, as a fresh context
+ * The history tool Heckler's server takes from Keen, as a fresh context
  * offers it, or null while it is not offered.
  */
 function hecklerHistoryTool(): ?Tool
@@ -35,7 +39,56 @@ function hecklerHistoryTool(): ?Tool
     return $tool instanceof Tool ? $tool : null;
 }
 
-it('declares no history tool of its own, and gets Keen\'s while it audits', function (): void {
+it('serves its history on both surfaces by default, read strictly as booleans', function (): void {
+    expect(config('heckler.keen.history.routes'))->toBeTrue()
+        ->and(config('heckler.keen.history.mcp'))->toBeTrue()
+        ->and(Keen::servesHistory('heckler', 'routes'))->toBeTrue()
+        ->and(Keen::servesHistory('heckler', 'mcp'))->toBeTrue()
+        ->and(Route::getRoutes()->getByName('heckler.history.index')?->uri())->toBe('api/heckler/history');
+});
+
+it('registers the history route inside its own group, behind its middleware', function (): void {
+    $route = Route::getRoutes()->getByName('heckler.history.index');
+
+    expect($route?->gatherMiddleware())->toContain('api', 'auth:api')
+        ->and($route?->defaults['package'] ?? null)->toBe('heckler');
+});
+
+it('registers no history route while heckler.keen.history.routes is off', function (mixed $value): void {
+    $this->rebootWith(['heckler.keen.history.routes' => $value]);
+
+    expect(Route::getRoutes()->getByName('heckler.history.index'))->toBeNull()
+        ->and(collect(Route::getRoutes())->contains(fn ($route): bool => $route->uri() === 'api/heckler/history'))->toBeFalse()
+        ->and(Route::getRoutes()->getByName('heckler.reports.index'))->not->toBeNull();
+})->with([
+    'false' => [false],
+    'the string "true", which is not the boolean' => ['true'],
+]);
+
+it('offers no history tool while heckler.keen.history.mcp is off', function (mixed $value): void {
+    config()->set('heckler.keen.history.mcp', $value);
+    $this->actingAs(admin());
+
+    expect(hecklerHistoryTool())->toBeNull()
+        ->and(offeredTools())->not->toContain('list-heckler-history-tool');
+})->with([
+    'false' => [false],
+    'the integer 1, which is not the boolean' => [1],
+]);
+
+it('adds the history tool once, however often the context is built', function (): void {
+    $this->actingAs(admin());
+    $server = new HecklerServer(new FakeTransporter);
+
+    $server->createContext();
+    $names = $server->createContext()->tools()
+        ->map(fn (mixed $tool): string => $tool instanceof Tool ? $tool->name() : (string) $tool)
+        ->filter(fn (string $name): bool => $name === 'list-heckler-history-tool');
+
+    expect($names)->toHaveCount(1);
+});
+
+it('declares no history tool of its own, and offers Keen\'s while it audits', function (): void {
     $this->actingAs(admin());
 
     $names = array_map(fn (string $tool): string => app($tool)->name(), HecklerServer::TOOLS);
@@ -116,8 +169,12 @@ it('records what people do with reports, labelled by reference, with the text re
         ->not->toContain('Jane');
 });
 
-it('redacts the report text fields in every entry', function (): void {
-    expect(app(AuditHooks::class)->redacted())->toContain('message', 'metadata', 'page', 'user_agent', 'public_note');
+it('redacts the report text fields in every entry about a report, and only there', function (): void {
+    $hooks = app(AuditHooks::class);
+
+    expect($hooks->redactedFor(ReportModel::class))->toContain('message', 'metadata', 'page', 'user_agent', 'public_note')
+        ->and($hooks->redacted())->not->toContain('message')->not->toContain('metadata')->not->toContain('page')
+        ->and($hooks->redactedFor(AuditEntryModel::class))->not->toContain('message');
 });
 
 it('records nothing and offers no history tool with auditing off', function (): void {

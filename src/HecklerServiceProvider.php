@@ -78,8 +78,9 @@ class HecklerServiceProvider extends PackageServiceProvider
         $this->registerNotFoundResponses();
         $this->registerMcpServer();
 
-        // Keen serves Heckler's history route and tool; Heckler decides who
-        // reads it, and how its records are named and redacted.
+        // Heckler serves its history route and tool through Keen when its
+        // `heckler.keen.history.*` flags are on; it decides who reads them,
+        // and how its records are named and redacted.
         $this->registerHistoryRule();
         $this->registerAuditHooks();
 
@@ -101,7 +102,9 @@ class HecklerServiceProvider extends PackageServiceProvider
     }
 
     /**
-     * Who may read Heckler's history, which Keen serves. Guests are refused.
+     * Who may read Heckler's history, which Heckler serves through Keen
+     * (`Keen::historyRoutes()` in its routes, `Keen::historyTools()` on its
+     * MCP server). Guests are refused.
      * The whole history needs `heckler.audit.view`; one report's history
      * needs `view` on it (`viewAny` on its class once it is gone). With
      * `heckler.authorization.enabled` off every signed-in user may read it.
@@ -132,7 +135,8 @@ class HecklerServiceProvider extends PackageServiceProvider
      * carry ids and references, never report text, so an entry's subject
      * is the report the event names (by `reportId`, else `reference`),
      * labelled by its reference. The report's text fields are redacted in
-     * every snapshot and diff; attachments are labelled by id and are never
+     * every snapshot and diff of an entry about a report (`redactFor()`,
+     * scoped to `ReportModel`); attachments are labelled by id and are never
      * a subject, so their names never reach the log. Keen skips all of it
      * while `heckler.audit.enabled` is off.
      */
@@ -155,7 +159,7 @@ class HecklerServiceProvider extends PackageServiceProvider
                     default => null,
                 };
             })
-            ->redact(...self::AUDIT_REDACTED);
+            ->redactFor(ReportModel::class, ...self::AUDIT_REDACTED);
     }
 
     /**

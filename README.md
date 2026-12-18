@@ -340,7 +340,7 @@ Behind `heckler.routes.middleware`, under `api/heckler` (`heckler.routes.prefix`
 | `POST reports/{report}/dismiss` | `heckler.reports.dismiss` | Close it, with optional `reason` and `public_note`. A filed report cannot be dismissed; close its issue. |
 | `GET reports/{report}/attachments/{attachment}` | `heckler.attachments.show` | Download one file. |
 | `GET\|POST reports/{report}/unsubscribe` | `heckler.reports.unsubscribe` | The signed mail link. |
-| `GET history` | | Heckler's audit history, served by Keen. |
+| `GET history` | `heckler.history.index` | Heckler's audit history, read from Keen. Registered with `Keen::historyRoutes('heckler')` while `heckler.keen.history.routes` is on (the default); re-run `route:cache` after changing it. |
 
 `POST reports` also has an edge limiter, `heckler-submit` (`routes.submit_limiter`, 10 a minute per user), which answers `429` with `Retry-After`. The domain guards answer `422` on `message`. With feedback switched off the answer is `403`.
 
@@ -359,6 +359,7 @@ The API is described by `openapi.json`, and `client/` is `@refactor-circus/heckl
 | `approve-feedback-report-tool` | `POST reports/{report}/approve` |
 | `retry-feedback-report-tool` | `POST reports/{report}/retry` |
 | `dismiss-feedback-report-tool` | `POST reports/{report}/dismiss` |
+| `list-heckler-history-tool` | `GET history`; Keen's tool, offered while `heckler.keen.history.mcp` and `heckler.audit.enabled` are on |
 
 The submit tool is offered only while the `feedback` and `submit` switches pass and submissions are on; it does not depend on filing. It always reports as the signed-in user (no act-as), answers with the reference ("Thanks — we've logged this as FR-…"), and its description tells the agent to set `contact_consent` only when the user agreed, to leave secrets out and to submit once per problem. Override the description in Cortex to fit your product. The approve, retry and dismiss tools are offered to holders of `heckler.reports.manage` or `heckler.reports.view-any`.
 
@@ -484,6 +485,7 @@ Every section of `config/heckler.php`, with its banner in the file:
 | `database` | `connection` (`HECKLER_DB_CONNECTION`). |
 | `impex` | `enabled`: the webhook channel and sync flow. |
 | `audit` | `enabled`: Keen auditing. |
+| `keen` | `history.routes`, `history.mcp`: whether Heckler serves its history route and tool (both on). |
 | `cortex` | `enabled`, `server`, `tools`: the agent's registration and Heckler's tools in Cortex. |
 | `routes` | `enabled`, `prefix`, `middleware`, `submit_limiter`, `unsubscribe_middleware`. |
 | `mcp` | `web` (`enabled`, `route`, `middleware`) and `local` (`enabled`, `handle`). |

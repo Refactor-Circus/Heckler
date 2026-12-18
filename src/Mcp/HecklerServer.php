@@ -7,6 +7,7 @@ namespace RefactorCircus\Heckler\Mcp;
 use Laravel\Mcp\Server\Attributes\Instructions;
 use Laravel\Mcp\Server\Attributes\Name;
 use Laravel\Mcp\Server\Attributes\Version;
+use Laravel\Mcp\Server\ServerContext;
 use Laravel\Mcp\Server\Tool;
 use RefactorCircus\Heckler\Domains\Report\Mcp\Tools\ApproveFeedbackReportTool;
 use RefactorCircus\Heckler\Domains\Report\Mcp\Tools\DismissFeedbackReportTool;
@@ -15,6 +16,7 @@ use RefactorCircus\Heckler\Domains\Report\Mcp\Tools\RetryFeedbackReportTool;
 use RefactorCircus\Heckler\Domains\Report\Mcp\Tools\ShowFeedbackReportTool;
 use RefactorCircus\Heckler\Domains\Report\Mcp\Tools\SubmitFeedbackTool;
 use RefactorCircus\Heckler\Domains\Report\Mcp\Tools\UpdateFeedbackConsentTool;
+use RefactorCircus\Keen\Facades\Keen;
 use RefactorCircus\Keystone\Mcp\Server;
 
 #[Name('Heckler')]
@@ -44,4 +46,16 @@ final class HecklerServer extends Server
      * @var array<int, class-string<Tool>|Tool>
      */
     protected array $tools = self::TOOLS;
+
+    /**
+     * Heckler's tools plus Keen's `list-heckler-history-tool` while
+     * `heckler.keen.history.mcp` is on and Heckler is audited. Assigned from
+     * `TOOLS`, so building the context twice adds the tool once.
+     */
+    public function createContext(): ServerContext
+    {
+        $this->tools = [...self::TOOLS, ...Keen::historyTools('heckler')];
+
+        return parent::createContext();
+    }
 }
