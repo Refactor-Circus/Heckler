@@ -131,6 +131,10 @@ function parityGaps(): array
         'TriageReportAction' => ['http', 'mcp'],
         // Run by the filing job.
         'FileReportAction' => ['http', 'mcp'],
+        // Run by the webhook flow and heckler:sync.
+        'SyncIssueAction' => ['http', 'mcp'],
+        'ApplyIssueSnapshotAction' => ['http', 'mcp'],
+        'ListStaleIssueKeysAction' => ['http', 'mcp'],
         // TODO Group 8: the report actions get their requests and tools;
         // remove these then.
         'SubmitReportAction' => ['http', 'mcp'],

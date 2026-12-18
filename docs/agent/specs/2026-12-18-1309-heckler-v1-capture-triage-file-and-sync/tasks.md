@@ -61,9 +61,9 @@ depends on: 6
 files: src/Domains/Sync/**, src/Domains/Report/Actions/ApplyIssueSnapshotAction.php, src/Domains/Report/Events/{IssueSnapshotApplying,IssueSnapshotApplied,ReportIssueLost,ReportPublicStatusChanged}*.php, tests/Feature/Sync/*, tests/Fixtures/Jira/webhooks/*
 criteria: 63, 64, 65, 66, 67, 68, 69, 85
 
-- [ ] 7.1 Write tests through Impex's channel endpoint with signed fixtures: valid signature syncs; bad, missing, unknown-method signature start no flow; no secret fails closed; rotated secret accepted; replayed delivery deduped; forged payload status ignored; done resolves every linked report; reopen goes back to filed; lost issue fires ReportIssueLost; channel merged into impex.channels and a host channel left alone; reconcile batches, honours max_per_run, stops on a rate limit, runs without webhooks
-- [ ] 7.2 Implement ChannelRegistrar, SyncIssueFlow, SyncIssueAction, ApplyIssueSnapshotAction (Report), the events, SyncCommand (`heckler:sync`)
-- [ ] 7.3 Run composer test:unit; all green
+- [x] 7.1 Write tests through Impex's channel endpoint with signed fixtures: valid signature syncs; bad, missing, unknown-method signature start no flow; no secret fails closed; rotated secret accepted; replayed delivery deduped; forged payload status ignored; done resolves every linked report; reopen goes back to filed; lost issue fires ReportIssueLost; channel merged into impex.channels and a host channel left alone; reconcile batches, honours max_per_run, stops on a rate limit, runs without webhooks
+- [x] 7.2 Implement ChannelRegistrar, SyncIssueFlow, SyncIssueAction, ApplyIssueSnapshotAction (Report), the events, SyncCommand (`heckler:sync`)
+- [x] 7.3 Run composer test:unit; all green
 
 ## Group 8: HTTP API, MCP, Keen
 depends on: 6

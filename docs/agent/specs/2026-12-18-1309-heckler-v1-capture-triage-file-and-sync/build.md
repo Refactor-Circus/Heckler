@@ -385,3 +385,52 @@ Namespace prefix `RefactorCircus\Heckler\Domains\Report\`.
 - Group 7: `ApplyIssueSnapshotAction` should leave `issue_comment_id`/`outcome` alone; a report filed by FileReportAction already has `issue_state` and `synced_at`.
 - Group 8: list/show filters can rely on `last_error` codes `cap`, `filing_off`, `attachment_infected`; the admin resource may show them.
 - Group 9: `ForgetReporterAction` reads `outcome`, `issue_key` and `issue_comment_id` as written here.
+
+## Group 7: Two-way sync
+
+Status: done. `composer test` green (PHPStan 0 errors, Pint passed, type coverage 100.0%, Pest 743 passed / 2089 assertions; 36 of them in `tests/Feature/Sync`).
+
+### Files added or changed
+
+- `src/Domains/Sync/SyncServiceProvider.php` (registrar singleton, flow registration, boot-time channel merge, `heckler:sync` command)
+- `src/Domains/Sync/Support/ChannelRegistrar.php`
+- `src/Domains/Sync/Flows/SyncIssueFlow.php`, `src/Domains/Sync/Flows/Steps/SyncIssueStep.php`
+- `src/Domains/Sync/Actions/SyncIssueAction.php`, `src/Domains/Sync/Events/{IssueSyncingActionEvent, IssueSyncedActionEvent}.php`
+- `src/Domains/Sync/Console/Commands/SyncCommand.php`
+- `src/Domains/Report/Actions/ApplyIssueSnapshotAction.php`
+- `src/Domains/Report/Events/{IssueSnapshotApplyingActionEvent, IssueSnapshotAppliedActionEvent, ReportIssueLostActionEvent, ReportPublicStatusChangedActionEvent}.php`
+- Outside the group's list: `src/Domains/Report/Actions/ListStaleIssueKeysAction.php` and `src/Domains/Report/Events/{StaleIssueKeysListingActionEvent, StaleIssueKeysListedActionEvent}.php` (the reconcile's query, decision 5); `src/Domains/Tracker/Testing/FakeTracker.php` (`finds()` recording); `tests/Pest.php` (`SyncIssueAction`, `ApplyIssueSnapshotAction`, `ListStaleIssueKeysAction` in `$internal` of `parityGaps()`).
+- Tests: `tests/Feature/Sync/{WebhookSyncTest, ChannelRegistrarTest, ReconcileTest}.php`; fixtures `tests/Fixtures/Jira/webhooks/{issue-updated, issue-deleted, project-updated}.json` (signed in the test with `hash_hmac`; `issue-updated` forges a Done status, another project and injected text).
+
+### Public APIs for later groups
+
+- **Webhook endpoint**: Impex's generic inbound route, `POST {impex.routes.prefix}/channels/heckler.{driver}` (route `impex.channels.receive`, `['channel' => 'heckler.jira']`), on `impex.routes.channel_middleware`. Jira's webhook is registered there with the shared secret (README, Group 11).
+- `Sync\Support\ChannelRegistrar` (singleton): `register(): void` (merge into `impex.channels`; again after a config change replaces only its own channel), `channels(): array<string, array<string, mixed>>` (what it would register now), static `channelName(string $driver)`, `CHANNEL_PREFIX = 'heckler.'`.
+- `Sync\Flows\SyncIssueFlow` (`SLUG = 'heckler-sync-issue'`), `handle(array $payload = []): array{event, issue, synced}`; one step `Sync\Flows\Steps\SyncIssueStep::execute(string $driver, string $issueKey): int`.
+- **`Sync\Actions\SyncIssueAction::execute(TrackerTarget $target, string $key): int`** (reports updated). One `find()` on `TrackerManager::driver($target->driver)`, then `ApplyIssueSnapshotAction`. Throws the tracker's exceptions (rate limit included) with no report changed. Events `IssueSyncingActionEvent(tracker, issueKey)`, `IssueSyncedActionEvent(tracker, issueKey, found, ?IssueStateCategory state, reports)`.
+- **`Report\Actions\ApplyIssueSnapshotAction::execute(TrackerTarget $target, string $issueKey, ?IssueSnapshot $snapshot): int`**: in one `Tables::db()->transaction()`, every `filed`/`resolved` report with `tracker = $target->driver` and `issue_key = $issueKey` (AC 66). Events `IssueSnapshotApplyingActionEvent(tracker, issueKey, found)`, `IssueSnapshotAppliedActionEvent(tracker, issueKey, ?state, reports, changed)`, plus per report `ReportPublicStatusChangedActionEvent(reference, PublicStatus from, PublicStatus to)` and `ReportIssueLostActionEvent(reportId, reference, tracker, issueKey)`. All finished events, so they wait for commit.
+- **Group 9:** `NotifyReporterListener` listens to `ReportPublicStatusChangedActionEvent` and loads the report by `reference`; the event carries no tracker text (AC 69).
+- `Report\Actions\ListStaleIssueKeysAction::execute(string $tracker, int $staleAfterMinutes, int $limit): list<string>`.
+- `heckler:sync {--issue=}` (`Sync\Console\Commands\SyncCommand`), registered by `SyncServiceProvider` in the console. Exit codes: success; failure on a rate limit (stops), on any unreadable issue (reported, the rest go on), or when the tracker is not configured.
+- `FakeTracker::finds(): list<string>` (keys `find()` was asked for).
+
+### Decisions (decided during build, pending owner review)
+
+1. **The report updates live in a Report action.** Sync may not touch `ReportModel` (AC 4), so `SyncIssueAction` reads the issue and hands the snapshot to `Report\Actions\ApplyIssueSnapshotAction`, which owns the transaction and the report events. `SyncIssueAction` keeps the AC 66 signature.
+2. **Event names take the suite's `*ActionEvent` suffix**: `IssueSyncingActionEvent`/`IssueSyncedActionEvent` (AC 66's `IssueSyncing`/`IssueSynced…`) and `ReportIssueLostActionEvent` (AC 66's `ReportIssueLost`).
+3. **`ReportIssueLostActionEvent` fires once**, when a report's `issue_state` goes from a value to null; later syncs of a still-missing issue only touch `synced_at`. The lost report keeps its status (filed or resolved) and public status (Group 4's resolver rule).
+4. **A reopen clears `resolved_at`**; a renamed issue (Jira answers the old key with the new) moves the reports to the snapshot's `issue_key` and `issue_url`, so later webhooks naming the new key still match. `issue_resolution` follows the snapshot (null while open).
+5. **The reconcile lists keys through `Report\Actions\ListStaleIssueKeysAction`** (with its own event pair, as every action has), rather than a Report query service Sync could not import anyway. It lists `filed` reports only (AC 67's word), not `resolved`: a resolved issue reopening is caught by its webhook. Keys are ordered by their reports' oldest `COALESCE(synced_at, created_at)`.
+6. **The flow runs one step, tried once.** Step arguments are stored by Impex as JSON, so the step takes the driver name and key and builds the `TrackerTarget` itself. A failed read (rate limit, outage) fails the run and is left to the reconcile, which keeps AC 68's "at most one `find()` per delivery". A payload with only an issue id (no key) does nothing, since `find()` takes keys (Group 2 decision 12). The flow parses with the current default driver.
+7. **The channel** also sets `direction => inbound` explicitly and no `queue` (Impex's default). An unknown or unconfigurable driver registers no channel instead of failing boot. The flow registers with Tarmac's `afterResolving(FlowRegistry)` + `! has()` pattern while `heckler.impex.enabled` is on; channels need `sync.webhooks.enabled` as well.
+8. **Command behaviour**: `reconcile.enabled` off makes `heckler:sync` a no-op, except with `--issue`, which always syncs that key. `stale_after_minutes` accepts 0 (everything is stale); non-numeric or negative values fall back to 360/200.
+
+### Deviations
+
+- `actions/actions-events` (input is a Data object): `SyncIssueAction(TrackerTarget, string)` takes the signature AC 66 gives; `ApplyIssueSnapshotAction(TrackerTarget, string, ?IssueSnapshot)` and `ListStaleIssueKeysAction(string, int, int)` follow it (internal, called by code only). Starting events carry the tracker and key, not the input objects, and no event carries tracker text or report text (AC 25, 69).
+
+### Left undone / notes for later groups
+
+- Nothing in the group is left undone. Every test goes through Impex's real channel endpoint with signed fixtures; the tracker is `fakeTracker(..., 'jira')`; no network call.
+- Group 9: notify from `ReportPublicStatusChangedActionEvent`; `heckler:sync` is already registered (AC 89 lists it).
+- Group 11: README "sync and reconcile" should name the endpoint above, the shared secret and `previous_secrets` rotation, the hourly schedule (`$schedule->command('heckler:sync')->hourly()`), and that the channel can be overridden by a host channel of the same name.

@@ -96,6 +96,11 @@ final class FakeTracker implements LinksIssues, MapsPriority, ReceivesWebhooks, 
      */
     private array $searches = [];
 
+    /**
+     * @var list<string>
+     */
+    private array $finds = [];
+
     private ?Throwable $nextFailure = null;
 
     private int $sequence = 0;
@@ -224,6 +229,8 @@ final class FakeTracker implements LinksIssues, MapsPriority, ReceivesWebhooks, 
     public function find(string $key): ?IssueSnapshot
     {
         $this->throwIfFailing();
+
+        $this->finds[] = $key;
 
         return $this->issues[$key] ?? null;
     }
@@ -379,6 +386,17 @@ final class FakeTracker implements LinksIssues, MapsPriority, ReceivesWebhooks, 
     public function searches(): array
     {
         return $this->searches;
+    }
+
+    /**
+     * The keys find() was asked for, in order (a call that threw included
+     * only when it got past the scripted failure).
+     *
+     * @return list<string>
+     */
+    public function finds(): array
+    {
+        return $this->finds;
     }
 
     /**
