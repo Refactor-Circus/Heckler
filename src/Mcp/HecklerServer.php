@@ -8,6 +8,13 @@ use Laravel\Mcp\Server\Attributes\Instructions;
 use Laravel\Mcp\Server\Attributes\Name;
 use Laravel\Mcp\Server\Attributes\Version;
 use Laravel\Mcp\Server\Tool;
+use RefactorCircus\Heckler\Domains\Report\Mcp\Tools\ApproveFeedbackReportTool;
+use RefactorCircus\Heckler\Domains\Report\Mcp\Tools\DismissFeedbackReportTool;
+use RefactorCircus\Heckler\Domains\Report\Mcp\Tools\ListFeedbackReportsTool;
+use RefactorCircus\Heckler\Domains\Report\Mcp\Tools\RetryFeedbackReportTool;
+use RefactorCircus\Heckler\Domains\Report\Mcp\Tools\ShowFeedbackReportTool;
+use RefactorCircus\Heckler\Domains\Report\Mcp\Tools\SubmitFeedbackTool;
+use RefactorCircus\Heckler\Domains\Report\Mcp\Tools\UpdateFeedbackConsentTool;
 use RefactorCircus\Keystone\Mcp\Server;
 
 #[Name('Heckler')]
@@ -15,14 +22,23 @@ use RefactorCircus\Keystone\Mcp\Server;
 #[Instructions(
     'Product feedback. Log what the signed-in user says about the product (a bug, an idea, a question, praise) once per distinct '.
     'problem, and tell them the reference it was logged as; it is a receipt, not a fix. They can ask for its status by that reference '.
-    'at any time. Never invent details they did not give, and leave out passwords, card numbers and other secrets.',
+    'at any time. Never invent details they did not give, and leave out passwords, card numbers and other secrets. '.
+    'Reviewers also list every report and approve, retry or dismiss them.',
 )]
 final class HecklerServer extends Server
 {
     /**
      * @var array<int, class-string<Tool>>
      */
-    public const array TOOLS = [];
+    public const array TOOLS = [
+        SubmitFeedbackTool::class,
+        ListFeedbackReportsTool::class,
+        ShowFeedbackReportTool::class,
+        UpdateFeedbackConsentTool::class,
+        ApproveFeedbackReportTool::class,
+        RetryFeedbackReportTool::class,
+        DismissFeedbackReportTool::class,
+    ];
 
     /**
      * @var array<int, class-string<Tool>|Tool>

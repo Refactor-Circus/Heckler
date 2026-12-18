@@ -22,6 +22,11 @@ class AttachmentServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->assertImageSupport();
+
+        // The download route is off with Heckler itself, as well as with its routes switch.
+        if ($this->package()->flag('enabled', true)) {
+            $this->loadApiRoutesFrom(__DIR__.'/routes.php');
+        }
     }
 
     /**

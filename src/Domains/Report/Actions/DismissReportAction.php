@@ -33,6 +33,20 @@ final class DismissReportAction extends Action
     ) {}
 
     /**
+     * The rules of the dismiss input both surfaces take (`reason`,
+     * `public_note`); the action checks the same lengths itself.
+     *
+     * @return array<string, array<int, string>>
+     */
+    public static function rules(): array
+    {
+        return [
+            'reason' => ['sometimes', 'nullable', 'string', 'max:'.self::MAX_REASON_LENGTH],
+            'public_note' => ['sometimes', 'nullable', 'string', 'max:'.PublicNote::MAX_LENGTH],
+        ];
+    }
+
+    /**
      * @throws ValidationException
      */
     protected function handle(ReportModel $report, ?string $reason = null, ?string $publicNote = null): ReportModel

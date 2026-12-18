@@ -70,9 +70,9 @@ depends on: 6
 files: src/Domains/Report/routes.php, src/Domains/Report/Http/**, src/Domains/Report/Mcp/**, src/Domains/Report/Resources/**, src/Domains/Attachment/Http/**, src/Mcp/HecklerServer.php, tests/Feature/Http/*, tests/Feature/Mcp/*, tests/Feature/HistoryTest.php, tests/Pest.php (parity)
 criteria: 15, 26, 27, 28, 29, 30, 31, 33 (parity), 34, 35, 36, 82, 83 (policy), 84, 93 (HTTP authorization, abuse guards over HTTP and MCP, edge limiter)
 
-- [ ] 8.1 Write tests: every route by name (201/202/404/401/403), owner vs view-any fields, filters and overdue, consent owner-only, attachments served with nosniff/no-store and never infected, edge limiter 429 with Retry-After, guards 422 over HTTP and tool errors over MCP, submit tool input/response/registration/no act-as, admin tools registration, Keen audit labels and redaction, history rule, Parity
-- [ ] 8.2 Implement the routes, requests with persist(), controllers, ReportResource and AttachmentResource, MCP requests and tools, HecklerServer TOOLS, the limiter, the Keen hooks and history rule
-- [ ] 8.3 Run composer test:unit; all green
+- [x] 8.1 Write tests: every route by name (201/202/404/401/403), owner vs view-any fields, filters and overdue, consent owner-only, attachments served with nosniff/no-store and never infected, edge limiter 429 with Retry-After, guards 422 over HTTP and tool errors over MCP, submit tool input/response/registration/no act-as, admin tools registration, Keen audit labels and redaction, history rule, Parity
+- [x] 8.2 Implement the routes, requests with persist(), controllers, ReportResource and AttachmentResource, MCP requests and tools, HecklerServer TOOLS, the limiter, the Keen hooks and history rule
+- [x] 8.3 Run composer test:unit; all green
 
 ## Group 9: Notifications, privacy commands, console
 depends on: 7, 8

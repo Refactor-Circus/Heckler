@@ -7,6 +7,7 @@ use Illuminate\Foundation\Auth\User;
 use Illuminate\Support\Facades\Facade;
 use Laravel\Mcp\Server\Testing\TestResponse;
 use Laravel\Mcp\Server\Tool;
+use Laravel\Mcp\Server\Transport\FakeTransporter;
 use RefactorCircus\Heckler\Domains\Report\Models\ReportModel;
 use RefactorCircus\Heckler\Domains\Report\Support\Pipeline;
 use RefactorCircus\Heckler\Mcp\HecklerServer;
@@ -113,6 +114,19 @@ function mcpTool(string $tool, array $arguments = []): TestResponse
 }
 
 /**
+ * The names of the tools a fresh context offers the signed-in user.
+ *
+ * @return list<string>
+ */
+function offeredTools(): array
+{
+    return (new HecklerServer(new FakeTransporter))->createContext()->tools()
+        ->map(fn (mixed $tool): string => $tool instanceof Tool ? $tool->name() : (string) $tool)
+        ->values()
+        ->all();
+}
+
+/**
  * Actions missing from the JSON API or MCP.
  *
  * @return array<string, array<int, string>>
@@ -135,13 +149,6 @@ function parityGaps(): array
         'SyncIssueAction' => ['http', 'mcp'],
         'ApplyIssueSnapshotAction' => ['http', 'mcp'],
         'ListStaleIssueKeysAction' => ['http', 'mcp'],
-        // TODO Group 8: the report actions get their requests and tools;
-        // remove these then.
-        'SubmitReportAction' => ['http', 'mcp'],
-        'ApproveReportAction' => ['http', 'mcp'],
-        'DismissReportAction' => ['http', 'mcp'],
-        'RetryReportAction' => ['http', 'mcp'],
-        'UpdateContactConsentAction' => ['http', 'mcp'],
     ];
 
     return Parity::gaps($root.'/Domains/*/Actions/*.php', [

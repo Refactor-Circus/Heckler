@@ -39,7 +39,7 @@ it('registers with keystone as heckler, with its mcp server', function (): void 
         ->and($package->authorizes())->toBeTrue()
         ->and(app(Heckler::class))->toBe(app(Heckler::class))
         ->and(HecklerFacade::getFacadeRoot())->toBe(app(Heckler::class))
-        ->and(HecklerServer::TOOLS)->toBe([]);
+        ->and(HecklerServer::TOOLS)->toHaveCount(7);
 });
 
 it('follows the suite config pattern', function (): void {

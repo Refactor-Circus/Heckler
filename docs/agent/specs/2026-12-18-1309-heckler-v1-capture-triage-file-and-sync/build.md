@@ -434,3 +434,70 @@ Status: done. `composer test` green (PHPStan 0 errors, Pint passed, type coverag
 - Nothing in the group is left undone. Every test goes through Impex's real channel endpoint with signed fixtures; the tracker is `fakeTracker(..., 'jira')`; no network call.
 - Group 9: notify from `ReportPublicStatusChangedActionEvent`; `heckler:sync` is already registered (AC 89 lists it).
 - Group 11: README "sync and reconcile" should name the endpoint above, the shared secret and `previous_secrets` rotation, the hourly schedule (`$schedule->command('heckler:sync')->hourly()`), and that the channel can be overridden by a host channel of the same name.
+
+## Group 8: HTTP API, MCP, Keen
+
+Status: done. `composer test` green (PHPStan 0 errors, Pint passed, type coverage 100.0%, Pest 838 passed / 2460 assertions; 95 of them in the four new test files and HistoryTest).
+
+### Files added or changed
+
+- `src/Domains/Report/routes.php`, `src/Domains/Report/Http/Controllers/ReportController.php`, `src/Domains/Report/Http/Requests/{Index,Store,Show,UpdateReportConsent,Approve,Retry,Dismiss}ReportRequest.php` (consent: `UpdateReportConsentRequest`)
+- `src/Domains/Report/Mcp/Requests/{SubmitFeedback,ListFeedbackReports,ShowFeedbackReport,UpdateFeedbackConsent,ApproveFeedbackReport,RetryFeedbackReport,DismissFeedbackReport}McpRequest.php`, `src/Domains/Report/Mcp/Tools/{SubmitFeedback,ListFeedbackReports,ShowFeedbackReport,UpdateFeedbackConsent,ApproveFeedbackReport,RetryFeedbackReport,DismissFeedbackReport}Tool.php`, `src/Domains/Report/Mcp/Tools/Concerns/RegistersForReviewers.php`
+- `src/Domains/Report/Resources/ReportResource.php`
+- `src/Domains/Attachment/Http/Controllers/AttachmentController.php`, `src/Domains/Attachment/Http/Requests/ShowAttachmentRequest.php`
+- `src/Mcp/HecklerServer.php` (`TOOLS` filled; one instructions sentence for reviewers)
+- Outside the group's list:
+  - `src/Http/Requests/Request.php`, `src/Mcp/Requests/Request.php` (package bases, Tarmac's pattern: `holds()`, `visibleReport()`, a signed-in user required)
+  - `src/Domains/Attachment/routes.php` (loaded by `AttachmentServiceProvider`, per http/routes "each domain declares its routes"), `src/Domains/Attachment/Resources/AttachmentResource.php` (beside its model, per http/resources)
+  - `src/Domains/Report/Actions/{ListReportsAction, ShowReportAction}.php`, `Data/ListReportsData.php`, `Events/{ReportsListing,ReportsListed,ReportShowing,ReportShown}ActionEvent.php` (read actions, as Tarmac's list/show; their events are `ReadActionEvent`, so Keen skips them)
+  - `src/Domains/Report/Exceptions/SubmissionsClosedException.php` (403), `src/Domains/Report/Support/Submissions.php`
+  - `src/Domains/Report/Actions/DismissReportAction.php` (static `rules()` for both surfaces' `reason`/`public_note`)
+  - `src/Domains/Report/ReportServiceProvider.php` (routes, the `heckler-submit` limiter), `src/Domains/Attachment/AttachmentServiceProvider.php` (routes)
+  - `src/HecklerServiceProvider.php` (history rule, Keen hooks, `AUDIT_REDACTED`)
+  - `tests/Pest.php` (the five `TODO Group 8` entries removed from `$internal`; new helper `offeredTools()`), `tests/Feature/PackageTest.php` (`TOOLS` now has 7)
+- Tests: `tests/Feature/Http/{ReportApiTest, AttachmentApiTest}.php`, `tests/Feature/Mcp/{SubmitFeedbackToolTest, ReportToolsTest}.php`, `tests/Feature/HistoryTest.php`. Parity runs in the existing ArchTest.
+
+### Public APIs for later groups
+
+- Routes (prefix `heckler.routes.prefix`, middleware `heckler.routes.middleware`, off with `heckler.routes.enabled` or `heckler.enabled`): `heckler.reports.index` (GET `reports`), `heckler.reports.store` (POST `reports`, `throttle:heckler-submit`), `heckler.reports.show` (GET `reports/{report}`), `heckler.reports.consent` (PATCH `reports/{report}/consent`), `heckler.reports.approve|retry|dismiss` (POST, approve and retry answer 202), `heckler.attachments.show` (GET `reports/{report}/attachments/{attachment}`). `{report}` is the reference, `{attachment}` the attachment id (scoped to the report). Controllers carry `@response` docblocks for Group 10's OpenAPI.
+- MCP tools in `HecklerServer::TOOLS`: `submit-feedback-tool`, `list-feedback-reports-tool`, `show-feedback-report-tool`, `update-feedback-consent-tool`, `approve-feedback-report-tool`, `retry-feedback-report-tool`, `dismiss-feedback-report-tool`. Each takes `report` (the reference) where a route has `{report}`. Admin tools (approve, retry, dismiss) use `RegistersForReviewers` (`manage` or `view-any`, or authorization off).
+- `ReportResource`: `(new ReportResource($report))->withInternals(bool)`; `schema()` declares every field (the sender's required, the inbox's optional). Sender fields: `reference, type, message, page, public_status, public_note, submitted_at, contact_consent, attachments`. Internals add `status, suggested_type, sentiment, priority, flag, summary, reasoning, decision, redactions, surface, server, metadata, attempts, last_error, outcome, tracker, issue_key, issue_url, related_key, issue_state, issue_resolution, reporter{type,id}, organization, reviewed_by, reviewed_at, triaged_at, filed_at, resolved_at, synced_at, age_hours, overdue`. Never `id`, `idempotency_key`, `message_hash`, `user_agent`. **Group 9's export** should use the sender set (`(new ReportResource($r->load('attachments')))->resolve()`).
+- `AttachmentResource`: `id, name, mime, size, scan_status` (never path, disk, sha256).
+- `ListReportsAction::execute(ListReportsData, ?Authenticatable $owner)` (null = every report) → `CursorPaginator`; `ListReportsData` (`all`, filters, `sort` in `SORTS`, `per_page`, `cursor`; `needsViewAny(array $input)`; `INTERNAL_FILTERS`; `pagination()` cursor default 25). `ShowReportAction::execute(ReportModel)`.
+- `Report\Support\Submissions::open(?Authenticatable): bool` (feedback + submit switches + `submissions.enabled`). `Report\Exceptions\SubmissionsClosedException::make()` (403, "Sending feedback is turned off right now.").
+- `ReportServiceProvider::SUBMIT_LIMITER = 'heckler-submit'`, `ReportServiceProvider::submitLimit(mixed): array{int max, int minutes}`.
+- `SubmitFeedbackMcpRequest::serverName(): string`.
+- `DismissReportAction::rules()`.
+- `HecklerServiceProvider::AUDIT_REDACTED` (`message, metadata, page, user_agent, public_note`).
+- Tests: `offeredTools(): list<string>` in `tests/Pest.php` (tool names a fresh `HecklerServer` context offers the signed-in user).
+
+### Decisions (decided during build, pending owner review)
+
+1. **The status field is `public_status`.** AC 26 says the store answer has "`status` as `public_status`". Every caller gets the public status under `public_status`; `view-any` also gets the internal one under `status`. So the field name always says which status it is, and the `status`/`public_status` filters match the fields.
+2. **One `ReportResource` with two field sets, picked by the request** (`withInternals()`), rather than two resources. The resource reads nothing from the request (http/resources), but its payload depends on what the caller passes. Internal fields are optional in `schema()`.
+3. **Who gets the internals:** whoever passes `viewAny` on the report policy (every signed-in user while authorization is off). Approve, retry and dismiss always answer with the internals, because only `manage` holders reach them.
+4. **Strangers get 404 on every report route.** Requests resolve the report by reference and refuse with `ModelNotFoundException` unless `view` passes (MCP: "Not found."). Then the operation's own ability decides 403. Owner on approve, retry or dismiss gets 403; a `view-any` holder on consent gets 403.
+5. **Consent is owner-only even with authorization off.** Both consent requests check `isOwnedBy()` as well as the policy, so a non-owner gets 403, not the action's 422.
+6. **Internal filters need `view-any`:** `all=1` and any of `status, flag, sentiment, priority, tracker, issue_key, older_than_hours, overdue` are refused (403 or "Unauthorized.") without it, so the inbox's fields cannot be probed through a filter. `public_status` and `type` filter a caller's own list. `sort`: `-submitted_at` (default, newest first), `submitted_at`, `age` (youngest first), `-age` (oldest first); the id breaks ties for the cursor.
+7. **Read actions added** (`ListReportsAction`, `ShowReportAction`) with `ReadActionEvent` events, so both surfaces go through one action, as Tarmac does. The attachment download has **no action**: it is a read that streams one file and has no MCP mirror (AC 34). Its request reads the row and streams the disk itself.
+8. **Attachments are addressed by their ULID under the report's reference.** They have no other identifier. The id is checked against the report, so a file of another report answers 404. Owner refusals (pending, unscanned, error, infected) are 403, from `AttachmentPolicy::view`.
+9. **Route models resolve in the request, not by implicit binding.** Requests look the report up by reference and the attachment by id under it (`visibleReport()`, `attachment()`), as Tarmac's `documentNamed()` does. Under Testbench's `api` group the binding was not applied, so the request does not rely on it. The routes keep `{report:reference}`.
+10. **The edge limiter keys a user by the SHA-256 of their morph** (`user:{hash}`, else `ip:{ip}`) and reads `routes.submit_limiter` per request. A malformed value falls back to 10 a minute.
+11. **"Feedback is off" is an exception, not a false `authorize()`:** `SubmissionsClosedException` (a `HecklerException`, 403) carries the message on both surfaces. The submit tool is also not registered then. A client that calls it anyway gets the server's tool error.
+12. **The serving server's name** is `heckler.cortex.server` while Cortex runs the tool (surface `cortex`), else the `#[Name]` of `HecklerServer` (`Heckler`), else its class basename. laravel/mcp exposes no server name to a tool request.
+13. **No act-as.** Keystone has no actor-override mechanism. The submit and consent requests always use `$this->user()`, never `actor()`, and declare no reporter argument. Undeclared arguments (`user_id`, `act_as`, `server`) are dropped by validation, as the tests show.
+14. **Keen subject hook.** Heckler's events carry ids, not models, so a Keen `subject()` hook (only for events in Heckler's namespace) loads the report by `reportId`, else `reference`. Entries are therefore subjects of the report, labelled by reference, with snapshots and diffs of it. The per-report history rule (`view` on the report) applies to them.
+15. **Attachment names are kept out of Keen by construction, not by `redact('name')`.** Keen's redaction is by field name across every package, so redacting `name` would blank every package's `name` diffs. Attachments are never a subject: their events resolve to the report. They are labelled by id rather than Keen's default `name` attribute. The five report text fields are redacted with `redact()`.
+16. **The admin tools register for `manage` or `view-any`** (AC 36's wording), though approve, retry and dismiss need `manage`. A `view-any`-only holder sees them and gets "Unauthorized." from the policy.
+
+### Deviations
+
+- `http/request-persist` ("`persist()` calls one action"): `ShowAttachmentRequest::persist()` streams the file without an action (decision 7).
+- `http/resources` ("no conditionals on request context; the same model always yields the same payload"): `ReportResource` has two field sets, chosen by the caller through `withInternals()` (decision 2). AC 28 requires them.
+- `actions/actions-events` (input is a Data object): `DismissReportAction` still takes its two strings (Group 4's deviation). Its rules are now a static `rules()` on the action, so both surfaces validate the same input.
+
+### Left undone / notes for later groups
+
+- Nothing in the group is left undone.
+- Group 9: the unsubscribe route goes outside the auth group (`routes.unsubscribe_middleware`). Load it from the Report provider with its own group, and check `heckler.enabled` as `ReportServiceProvider::boot()` does. Export can reuse `ReportResource` (the sender's set) and `AttachmentResource`.
+- Group 10: OpenAPI reads the `@response` docblocks on `ReportController` and `AttachmentController`. Parity of routes and tools: every report route has a tool except `heckler.attachments.show` (no MCP attachments in v1, AC 34).
