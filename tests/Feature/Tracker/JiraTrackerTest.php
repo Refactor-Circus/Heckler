@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
+use Psr\Http\Message\RequestInterface;
 use RefactorCircus\Heckler\Domains\Tracker\Contracts\Tracker;
 use RefactorCircus\Heckler\Domains\Tracker\Drivers\Jira\JiraSignatureValidator;
 use RefactorCircus\Heckler\Domains\Tracker\Drivers\Jira\JiraTracker;
@@ -187,6 +188,61 @@ it('follows no redirect', function (): void {
 
     expect(fn (): ?IssueSnapshot => jira()->find('FB-1'))->toThrow(TrackerRequestFailedException::class, 'HTTP 302');
 });
+
+/**
+ * The Guzzle options of every request to the Jira REST API, as the
+ * transport sends them (criterion 53).
+ *
+ * @return ArrayObject<int, array<string, mixed>>
+ */
+function recordJiraOptions(): ArrayObject
+{
+    /** @var ArrayObject<int, array<string, mixed>> $options */
+    $options = new ArrayObject;
+
+    Http::globalMiddleware(fn (callable $handler): Closure => function (RequestInterface $request, array $sent) use ($handler, $options): mixed {
+        if (str_starts_with((string) $request->getUri(), JIRA_API)) {
+            $options[] = $sent;
+        }
+
+        return $handler($request, $sent);
+    });
+
+    return $options;
+}
+
+it('sends every api request with the configured request and connect timeouts, and no retry', function (): void {
+    config(['heckler.tracker.jira.timeout.request' => 7, 'heckler.tracker.jira.timeout.connect' => 3]);
+    fakeJira([
+        'search/jql' => Http::response(jiraFixture('search')),
+        'issue/FB-1*' => Http::response(jiraFixture('issue')),
+    ]);
+    $options = recordJiraOptions();
+
+    jira()->searchOpen('export csv', 5);
+    jira()->find('FB-1');
+
+    expect($options)->toHaveCount(2)
+        ->and(array_column($options->getArrayCopy(), 'timeout'))->toBe([7, 7])
+        ->and(array_column($options->getArrayCopy(), 'connect_timeout'))->toBe([3, 3])
+        ->and(array_column($options->getArrayCopy(), 'allow_redirects'))->toBe([false, false])
+        ->and(apiRequests())->toHaveCount(2);
+});
+
+it('falls back to 20 and 10 seconds for an unset or non-numeric timeout, and never below one second', function (mixed $request, mixed $connect, int $sentRequest, int $sentConnect): void {
+    config(['heckler.tracker.jira.timeout.request' => $request, 'heckler.tracker.jira.timeout.connect' => $connect]);
+    fakeJira(['issue/FB-1*' => Http::response(jiraFixture('issue'))]);
+    $options = recordJiraOptions();
+
+    jira()->find('FB-1');
+
+    expect($options[0]['timeout'] ?? null)->toBe($sentRequest)
+        ->and($options[0]['connect_timeout'] ?? null)->toBe($sentConnect);
+})->with([
+    'unset' => [null, null, 20, 10],
+    'not a number' => ['soon', 'later', 20, 10],
+    'zero' => [0, 0, 1, 1],
+]);
 
 it('searches open issues in the project with minimal fields', function (): void {
     fakeJira(['search/jql' => Http::response(jiraFixture('search'))]);

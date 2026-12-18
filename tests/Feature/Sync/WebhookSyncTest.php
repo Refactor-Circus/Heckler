@@ -2,6 +2,9 @@
 
 declare(strict_types=1);
 
+use Illuminate\Foundation\Auth\User;
+use Illuminate\Log\Events\MessageLogged;
+use Illuminate\Queue\Queue as BaseQueue;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Testing\TestResponse;
@@ -18,6 +21,7 @@ use RefactorCircus\Heckler\Domains\Sync\Support\ChannelRegistrar;
 use RefactorCircus\Heckler\Domains\Tracker\Enums\IssueResolution;
 use RefactorCircus\Heckler\Domains\Tracker\Enums\IssueStateCategory;
 use RefactorCircus\Heckler\Domains\Tracker\Enums\TrackerCapability;
+use RefactorCircus\Heckler\Domains\Tracker\Testing\FakeTracker;
 use RefactorCircus\Heckler\Facades\Heckler;
 use RefactorCircus\Impex\Domains\Message\Models\MessageModel;
 use RefactorCircus\Impex\Domains\Run\Models\RunModel;
@@ -25,7 +29,8 @@ use RefactorCircus\Impex\Domains\Run\Models\RunModel;
 /*
  * Two-way sync through Impex's real inbound channel endpoint (criteria 63
  * to 66, 68, 69, 93): signed Jira fixtures from tests/Fixtures/Jira/webhooks,
- * the tracker faked as `jira`.
+ * the tracker faked as `jira`. No log line, job payload or event the sync
+ * writes holds report text, tracker text or the reporter (criterion 25).
  */
 
 const SYNC_SECRET = 'current-webhook-secret';
@@ -287,3 +292,63 @@ it('dispatches the sync and snapshot event pairs with no report or tracker text'
 
     expect($report->fresh()->status)->toBe(ReportStatus::Resolved);
 });
+
+it('writes no report text, tracker text or reporter identity to a log line, job payload or event while it syncs', function (Closure $arrange): void {
+    $markers = ['MARKER-MESSAGE-5512', 'MARKER-METADATA-5512', 'MARKER-NOTE-5512', 'MARKER-SUMMARY-5512', 'MARKER-WEBHOOK-5512', 'Sync Marker Person', 'sync-marker-person@example.com'];
+    $written = [];
+
+    Event::listen(MessageLogged::class, function (MessageLogged $log) use (&$written): void {
+        $written[] = 'log: '.$log->message.' '.json_encode($log->context);
+    });
+    Event::listen('*', function (string $name, array $payload) use (&$written): void {
+        foreach ($payload as $event) {
+            // Heckler's events as a queue would carry them; Eloquent's own
+            // `eloquent.*` payload is the model itself, not an event.
+            if (is_object($event) && str_starts_with($event::class, 'RefactorCircus\\Heckler\\') && str_ends_with($event::class, 'Event')) {
+                $written[] = 'event: '.$event::class.' '.serialize($event);
+            }
+        }
+    });
+    BaseQueue::createPayloadUsing(function (?string $connection, ?string $queue, array $payload) use (&$written): array {
+        $written[] = 'job: '.json_encode($payload);
+
+        return [];
+    });
+
+    try {
+        $report = syncedReport(attributes: [
+            'user_type' => (new User)->getMorphClass(),
+            'user_id' => user('Sync Marker Person')->getKey(),
+            'message' => 'MARKER-MESSAGE-5512 the export button does nothing.',
+            'metadata' => ['note' => 'MARKER-METADATA-5512'],
+            'public_note' => 'MARKER-NOTE-5512',
+        ]);
+        $arrange($this->tracker);
+
+        deliverJiraWebhook('issue-updated', overrides: ['issue' => ['fields' => ['summary' => 'MARKER-WEBHOOK-5512', 'description' => 'MARKER-WEBHOOK-5512']]]);
+    } finally {
+        BaseQueue::createPayloadUsing(null);
+    }
+
+    expect($written)->not->toBeEmpty()
+        ->and(collect($written)->contains(fn (string $line): bool => str_contains($line, 'IssueSyncingActionEvent')))->toBeTrue();
+
+    foreach ($written as $line) {
+        foreach ($markers as $marker) {
+            expect($line)->not->toContain($marker);
+        }
+    }
+
+    expect($report->fresh()->message)->toContain('MARKER-MESSAGE-5512');
+})->with([
+    'the issue is done' => [function (FakeTracker $tracker): void {
+        $tracker->seed('FB-1', IssueStateCategory::Done, summary: 'MARKER-SUMMARY-5512');
+    }],
+    'the issue is gone' => [function (FakeTracker $tracker): void {
+        $tracker->lose('FB-1');
+    }],
+    'the tracker fails' => [function (FakeTracker $tracker): void {
+        $tracker->seed('FB-1', IssueStateCategory::Done, summary: 'MARKER-SUMMARY-5512');
+        $tracker->failNext(new RuntimeException('Jira answered 500.'));
+    }],
+]);
