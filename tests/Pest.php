@@ -149,6 +149,9 @@ function parityGaps(): array
         'SyncIssueAction' => ['http', 'mcp'],
         'ApplyIssueSnapshotAction' => ['http', 'mcp'],
         'ListStaleIssueKeysAction' => ['http', 'mcp'],
+        // Privacy requests, run by heckler:export and heckler:forget.
+        'ExportReporterAction' => ['http', 'mcp'],
+        'ForgetReporterAction' => ['http', 'mcp'],
     ];
 
     return Parity::gaps($root.'/Domains/*/Actions/*.php', [

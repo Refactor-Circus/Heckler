@@ -7,7 +7,6 @@ namespace RefactorCircus\Heckler\Domains\Report\Support;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\Config\Repository;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Str;
 use RefactorCircus\Heckler\Domains\Report\Models\ReportModel;
 use RefactorCircus\Heckler\Domains\Tracker\Values\IssueBody;
@@ -122,7 +121,7 @@ final readonly class IssueBodyBuilder
         $reporter = null;
 
         if ($mode !== self::NONE || (bool) $this->config->get('heckler.tracker.include_organization', true)) {
-            $reporter = $this->reporter($report);
+            $reporter = $report->findReporter();
         }
 
         if ($mode === self::PSEUDONYMOUS) {
@@ -196,22 +195,5 @@ final readonly class IssueBodyBuilder
         }
 
         return $values === [] ? null : implode(', ', $values);
-    }
-
-    /**
-     * The user who sent the report, read now; null when they are gone or
-     * are not an Eloquent model.
-     */
-    private function reporter(ReportModel $report): ?Authenticatable
-    {
-        $class = Relation::getMorphedModel($report->user_type) ?? $report->user_type;
-
-        if (! is_a($class, Model::class, true)) {
-            return null;
-        }
-
-        $user = $class::query()->find($report->user_id);
-
-        return $user instanceof Authenticatable ? $user : null;
     }
 }

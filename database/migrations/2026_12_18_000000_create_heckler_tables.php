@@ -76,6 +76,8 @@ return new class extends Migration
             // What the reporter sees.
             $table->string('public_status', 24);
             $table->string('public_note', 500)->nullable();
+            // The public statuses the reporter was already told about (criterion 77).
+            $table->json('notified_statuses')->nullable();
 
             // Triage record.
             $table->string('summary', 255)->nullable();

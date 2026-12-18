@@ -5,10 +5,20 @@ declare(strict_types=1);
 namespace RefactorCircus\Heckler\Domains\Report;
 
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Contracts\Config\Repository;
 use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\Route;
+use RefactorCircus\Heckler\Domains\Report\Console\Commands\ExportCommand;
+use RefactorCircus\Heckler\Domains\Report\Console\Commands\ForgetCommand;
+use RefactorCircus\Heckler\Domains\Report\Console\Commands\PruneCommand;
+use RefactorCircus\Heckler\Domains\Report\Console\Commands\RetryCommand;
+use RefactorCircus\Heckler\Domains\Report\Events\ReportDismissedActionEvent;
+use RefactorCircus\Heckler\Domains\Report\Events\ReportPublicStatusChangedActionEvent;
 use RefactorCircus\Heckler\Domains\Report\Events\ReportSubmittedActionEvent;
+use RefactorCircus\Heckler\Domains\Report\Http\Controllers\UnsubscribeController;
+use RefactorCircus\Heckler\Domains\Report\Listeners\NotifyReporterListener;
 use RefactorCircus\Heckler\Domains\Report\Listeners\StartReportPipeline;
 use RefactorCircus\Heckler\Domains\Report\Models\ReportModel;
 use RefactorCircus\Keystone\Support\ServiceProvider;
@@ -27,14 +37,50 @@ class ReportServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
-        $this->app->make(Dispatcher::class)->listen(ReportSubmittedActionEvent::class, StartReportPipeline::class);
+        $events = $this->app->make(Dispatcher::class);
+        $events->listen(ReportSubmittedActionEvent::class, StartReportPipeline::class);
+        $events->listen(ReportPublicStatusChangedActionEvent::class, NotifyReporterListener::class);
+        $events->listen(ReportDismissedActionEvent::class, NotifyReporterListener::class);
+
+        $this->loadViewsFrom(__DIR__.'/../../../resources/views', 'heckler');
 
         $this->registerSubmitLimiter();
 
         // The JSON API is off with Heckler itself, as well as with its routes switch.
         if ($this->package()->flag('enabled', true)) {
             $this->loadApiRoutesFrom(__DIR__.'/routes.php');
+            $this->loadUnsubscribeRoute();
         }
+
+        if ($this->app->runningInConsole()) {
+            $this->commands([PruneCommand::class, RetryCommand::class, ExportCommand::class, ForgetCommand::class]);
+        }
+    }
+
+    /**
+     * The signed one-click unsubscribe link of notification mail
+     * (criterion 78): under the API prefix but outside its auth group, on
+     * `heckler.routes.unsubscribe_middleware` (default `['api']`) plus
+     * `signed`, whose signature is its authentication. GET shows a
+     * confirmation, POST (RFC 8058's one-click) withdraws consent.
+     */
+    private function loadUnsubscribeRoute(): void
+    {
+        $package = $this->package();
+
+        if (! $package->flag('routes.enabled', true) || $this->routesAreCached()) {
+            return;
+        }
+
+        $middleware = $this->app->make(Repository::class)->get('heckler.routes.unsubscribe_middleware', ['api']);
+        $middleware = array_values(array_filter(is_array($middleware) ? $middleware : [$middleware], is_string(...)));
+
+        Route::prefix($package->routePrefix())
+            ->middleware([...$middleware, 'signed'])
+            ->name($package->key.'.')
+            ->group(function (): void {
+                Route::match(['GET', 'POST'], 'reports/{report:reference}/unsubscribe', UnsubscribeController::class)->name('reports.unsubscribe');
+            });
     }
 
     /**

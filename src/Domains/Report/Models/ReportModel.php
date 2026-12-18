@@ -15,6 +15,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\MassPrunable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Database\Events\ModelsPruned;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
@@ -78,6 +79,7 @@ use RefactorCircus\Keystone\Models\Concerns\DispatchesModelEvents;
  * @property IssueResolution|null $issue_resolution
  * @property PublicStatus $public_status
  * @property string|null $public_note
+ * @property list<string>|null $notified_statuses
  * @property string|null $summary
  * @property string|null $reasoning
  * @property string|null $reviewed_by_type
@@ -155,6 +157,7 @@ final class ReportModel extends Model
             'issue_state' => IssueStateCategory::class,
             'issue_resolution' => IssueResolution::class,
             'public_status' => PublicStatus::class,
+            'notified_statuses' => 'array',
             'reviewed_at' => 'datetime',
             'submitted_at' => 'datetime',
             'triaged_at' => 'datetime',
@@ -283,6 +286,23 @@ final class ReportModel extends Model
         $morph = self::morphOf($user);
 
         return $this->user_type === $morph['type'] && $this->user_id === $morph['id'];
+    }
+
+    /**
+     * The user who sent the report, read now through the morph map; null
+     * when they are gone or are not an Eloquent model.
+     */
+    public function findReporter(): ?Authenticatable
+    {
+        $class = Relation::getMorphedModel($this->user_type) ?? $this->user_type;
+
+        if (! is_a($class, Model::class, true)) {
+            return null;
+        }
+
+        $user = $class::query()->find($this->user_id);
+
+        return $user instanceof Authenticatable ? $user : null;
     }
 
     /**

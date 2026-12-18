@@ -501,3 +501,58 @@ Status: done. `composer test` green (PHPStan 0 errors, Pint passed, type coverag
 - Nothing in the group is left undone.
 - Group 9: the unsubscribe route goes outside the auth group (`routes.unsubscribe_middleware`). Load it from the Report provider with its own group, and check `heckler.enabled` as `ReportServiceProvider::boot()` does. Export can reuse `ReportResource` (the sender's set) and `AttachmentResource`.
 - Group 10: OpenAPI reads the `@response` docblocks on `ReportController` and `AttachmentController`. Parity of routes and tools: every report route has a tool except `heckler.attachments.show` (no MCP attachments in v1, AC 34).
+
+## Group 9: Notifications, privacy commands, console
+
+Status: done. `composer test` green (PHPStan 0 errors, Pint passed, type coverage 100.0%, Pest 888 passed / 2621 assertions; 50 of them in the seven new test files).
+
+### Files added or changed
+
+- `src/Domains/Report/Listeners/NotifyReporterListener.php`, `src/Domains/Report/Notifications/ReportStatusChangedNotification.php`
+- `resources/views/notifications/report-status-changed.blade.php` (markdown mail), `resources/views/unsubscribe.blade.php` (the GET confirmation page); namespace `heckler`, published by the existing `heckler-views` tag
+- `src/Domains/Report/Http/Controllers/UnsubscribeController.php`, `src/Domains/Report/Http/Requests/UnsubscribeReportRequest.php`
+- `src/Domains/Report/Actions/{ExportReporterAction, ForgetReporterAction}.php`, `src/Domains/Report/Data/ReporterData.php`, `src/Domains/Report/Events/{ReporterExporting, ReporterExported, ReporterForgetting, ReporterForgotten}ActionEvent.php`
+- `src/Domains/Report/Jobs/RedactTrackerCopyJob.php`
+- `src/Domains/Report/Console/Commands/{PruneCommand, RetryCommand, ExportCommand, ForgetCommand}.php`, `Console/Commands/Concerns/ResolvesReporter.php`
+- Outside the group's list:
+  - `src/Domains/Report/ReportServiceProvider.php`: the listener on both events, `loadViewsFrom(resources/views, 'heckler')`, the unsubscribe route, the four commands
+  - `database/migrations/2026_12_18_000000_create_heckler_tables.php`: `notified_statuses` json nullable on reports (decision 1)
+  - `src/Domains/Report/Models/ReportModel.php`: `notified_statuses` cast and docblock; new `findReporter(): ?Authenticatable` (the morph-map lookup Group 6 had privately in `IssueBodyBuilder`, which now calls it)
+  - `src/Domains/Report/Support/IssueBodyBuilder.php` (uses `findReporter()`; private `reporter()` removed)
+  - `src/Domains/Tracker/Contracts/RedactsContent.php`: `@throws TrackerRateLimitedException` on both methods (docblock only; PHPStan flagged the job's catch as dead without it)
+  - `tests/Pest.php`: `ExportReporterAction` and `ForgetReporterAction` in `$internal` of `parityGaps()`
+- Tests: `tests/Feature/Notifications/{NotifyReporterTest, UnsubscribeTest}.php`, `tests/Feature/Privacy/{ExportReporterTest, ForgetReporterTest}.php`, `tests/Feature/Console/{PruneCommandTest, RetryCommandTest, PrivacyCommandsTest}.php`. Notification tests use `Workbench\App\Models\User` (it has `Notifiable`; the `user()` helper's base User does not, which the "cannot be notified" case uses).
+
+### Public APIs for later groups
+
+- Route `heckler.reports.unsubscribe`: `GET|POST {routes.prefix}/reports/{report:reference}/unsubscribe` (one `Route::match`, so the name is unique), middleware `heckler.routes.unsubscribe_middleware` + `signed`, outside the auth group, loaded only while `heckler.enabled` and `routes.enabled`. GET: the HTML confirmation (`heckler::unsubscribe`) or, for JSON, `{data: {reference, contact_consent}}`. POST: withdraws through `UpdateContactConsentAction` as the report's sender, same answers. A bad signature is 403, a gone report 404. **Group 10:** the OpenAPI document will see this route; it has no MCP tool by design (a mail link), and its action (`UpdateContactConsentAction`) already has both surfaces.
+- `Notifications\ReportStatusChangedNotification(ReportModel $report, PublicStatus $status)` (queued, `deleteWhenMissingModels`): `via()` = `notifications.channels`; `toMail()` (markdown `heckler::notifications.report-status-changed`, `List-Unsubscribe: <signed url>`, `List-Unsubscribe-Post: List-Unsubscribe=One-Click`); `toArray()`/`content()` = `{reference, type, type_label, excerpt, status, status_label, public_note, url}`; `unsubscribeUrl(): ?string` (null while the routes are off); constants `EXCERPT_LENGTH = 140`, `UNSUBSCRIBE_ROUTE`, `VIEW`; static `statusLabel(PublicStatus)`.
+- `Listeners\NotifyReporterListener` on `ReportPublicStatusChangedActionEvent` and `ReportDismissedActionEvent` (only with `hasPublicNote`).
+- `ReportModel::findReporter(): ?Authenticatable`; `notified_statuses` (`list<string>|null`).
+- `Data\ReporterData(string $userType, string $userId)` (rules `user_type`, `user_id`: required strings ≤191).
+- `Actions\ExportReporterAction::execute(ReporterData): array{reporter: {type, id}, exported_at, reports: list<ReportResource sender fields incl. attachments>}`. Events `ReporterExportingActionEvent(userType, userId)`, `ReporterExportedActionEvent(userType, userId, reports, attachments)`.
+- `Actions\ForgetReporterAction::execute(ReporterData): array{reports: int, attachments: int, redaction_queued: list<string>, left_for_host: list<string>}`. Events `ReporterForgettingActionEvent(userType, userId)`, `ReporterForgottenActionEvent(userType, userId, reports, attachments, redactionQueued, leftForHost)`.
+- `Jobs\RedactTrackerCopyJob(string $tracker, string $issueKey, ?string $commentId = null)`, `NOTICE` (the erasure text), on the pipeline queue settings.
+- Commands: `heckler:prune {--chunk=1000}`, `heckler:retry {reference?} {--deferred} {--failed} {--stale}` (exit 2 with neither; 1 when any report is refused or the reference is unknown), `heckler:export {id} {--type=}` (pretty JSON on stdout), `heckler:forget {id} {--type=}` (counts, queued keys, keys left for the host). `heckler:sync` stays in Sync. **Group 11:** README should name all five and say to schedule `heckler:prune` daily and `heckler:sync` hourly.
+
+### Decisions (decided during build, pending owner review)
+
+1. **"Once per status" is a `notified_statuses` json column** on reports (added to the single migration), claimed in one `Tables::db()` transaction with `lockForUpdate()` that also re-reads consent. Laravel's `notifications` table was not used: it exists only when the host uses the `database` channel and keys by notifiable, not by report. A status that was claimed stays claimed: a reopen (`completed → in_progress → completed`) is not news twice. The claim is a raw column write from the listener (no action, no events), since it is bookkeeping of a notification, not a report change.
+2. **Order of the checks**: `heckler.enabled`, `notifications.enabled`, consent, status in `notifications.on`, not yet notified → claim → host `notifyUsing()` (true skips ours; the claim stands, so the host is called once per status too) → the reporter resolves through the morph map and uses `Notifiable` → notify. A reporter who is gone or not `Notifiable` uses up the claim and gets nothing.
+3. **The notification's `to` is the event's**, not re-read from the row; the dismissal path notifies only with a public note (AC 77), with `to = closed`.
+4. **The excerpt** is the stored message (redacted when `redaction.at_rest` is on), whitespace squished, cut to 140 characters by `Str::limit` (adds `...`). The type is shown by its `heckler.types.{type}.label`.
+5. **The unsubscribe link is one `Route::match(['GET','POST'])`** behind `signed` (not `signed:relative`) and never expires: RFC 8058 senders expect a link that keeps working. POST withdraws through `UpdateContactConsentAction` with the reporter resolved from the morph as the "user", so the action's owner guard and events apply. A reporter who is gone cannot be resolved, so the POST changes nothing (they cannot be notified anyway). Already withdrawn: no action call, no event, same answer.
+6. **Export and forget take a `ReporterData` (morph)**, not an Authenticatable, so an account the host already deleted can still be exported or erased. The export's events are audited `ActionEvent`s (not `ReadActionEvent`), so an access request leaves a Keen entry (morph and counts only, AC 73).
+7. **Forget's redaction rule**: filing allowed means `filing.enabled` and the `feedback` and `filing` switches (asked with no user) and a non-`null` driver; the report's own `tracker` name is resolved through `TrackerManager::driver()`, and an unknown driver counts as "no capability". Rows go by mass delete (as pruning does), attachments through `AttachmentModel::purge()`, jobs dispatched `afterCommit()` inside the transaction. Keys in the result and event are unique per list.
+8. **`RedactTrackerCopyJob` carries the tracker name, issue key and comment id** (the report no longer exists, so "jobs carry the report id only" cannot apply); no text, no reporter. It does nothing if the driver no longer supports `RedactsContent`, releases on a rate limit, and after its last try logs the key and exception class only.
+9. **`heckler:prune` calls `model:prune`** for `ReportModel` then `AttachmentModel` (both `MassPrunable`, so their overridden `pruneAll()` runs). `heckler:retry --stale` selects `triaging`/`filing` reports whose `updated_at` is older than `pipeline.stale_after_minutes`; the action re-checks each.
+
+### Deviations
+
+- `actions/actions-events` ("read actions have no events"): `ExportReporterAction` is a read but dispatches an audited event pair, because the ArchTest demands a pair for every action and an access request should be on record (decision 6).
+- AC 25 ("jobs carry the report id only"): `RedactTrackerCopyJob` carries tracker, key and comment id, as the report is deleted before it runs (decision 8).
+
+### Left undone / notes for later groups
+
+- Nothing in the group is left undone. No network call: the tracker is `fakeTracker()`, mail goes to the `array` transport.
+- Group 10: see the unsubscribe route note above. Group 11: README privacy section should say other people's comments, issue history and the vendor's backups are out of reach (AC 73), and document `notified_statuses` once-per-status behaviour and the List-Unsubscribe headers.

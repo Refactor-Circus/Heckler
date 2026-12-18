@@ -79,9 +79,9 @@ depends on: 7, 8
 files: src/Domains/Report/Notifications/**, src/Domains/Report/Listeners/NotifyReporterListener.php, src/Domains/Report/Actions/{ExportReporterAction,ForgetReporterAction}.php, src/Domains/Report/Jobs/RedactTrackerCopyJob.php, src/Domains/Report/Console/**, src/Domains/Report/Http/Controllers/UnsubscribeController.php, resources/views/**, tests/Feature/Notifications/*, tests/Feature/Privacy/*, tests/Feature/Console/*
 criteria: 10 (prune command), 73, 77, 78, 79, 89
 
-- [ ] 9.1 Write tests: notification only with consent, once per status, the configured statuses, never tracker fields, signed unsubscribe GET/POST and List-Unsubscribe headers, notifyUsing override; export JSON; forget deletes rows and files, queues RedactTrackerCopyJob where supported and records the rest; prune; retry command flags
-- [ ] 9.2 Implement the listener, notification and views, unsubscribe route and controller, export/forget actions and RedactTrackerCopyJob, the console commands
-- [ ] 9.3 Run composer test:unit; all green
+- [x] 9.1 Write tests: notification only with consent, once per status, the configured statuses, never tracker fields, signed unsubscribe GET/POST and List-Unsubscribe headers, notifyUsing override; export JSON; forget deletes rows and files, queues RedactTrackerCopyJob where supported and records the rest; prune; retry command flags
+- [x] 9.2 Implement the listener, notification and views, unsubscribe route and controller, export/forget actions and RedactTrackerCopyJob, the console commands
+- [x] 9.3 Run composer test:unit; all green
 
 ## Group 10: OpenAPI, TypeScript client, Atrium module
 depends on: 9
