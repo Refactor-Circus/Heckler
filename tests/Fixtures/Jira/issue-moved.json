@@ -1,0 +1,11 @@
+{
+    "id": "10001",
+    "key": "OTHER-9",
+    "self": "https://api.atlassian.com/ex/jira/cloud-1/rest/api/3/issue/10001",
+    "fields": {
+        "project": {"id": "20000", "key": "OTHER", "name": "Somewhere else"},
+        "status": {"name": "To Do", "statusCategory": {"id": 2, "key": "new", "name": "To Do"}},
+        "resolution": null,
+        "updated": "2026-12-01T10:00:00.000+0000"
+    }
+}

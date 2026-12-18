@@ -1,0 +1,1486 @@
+{
+    "openapi": "3.1.2",
+    "info": {
+        "title": "Heckler",
+        "version": "0.1.0",
+        "description": "The JSON API of Heckler, the product feedback of the Refactor Circus suite: send feedback with an optional screenshot, read your reports and their public status, and, for reviewers, the inbox with its triage, approval, retry and dismissal."
+    },
+    "servers": [
+        {
+            "url": "http://localhost/api/heckler"
+        }
+    ],
+    "paths": {
+        "/reports/{report}/attachments/{attachment}": {
+            "get": {
+                "operationId": "heckler.attachments.show",
+                "summary": "Download a file sent with a report",
+                "tags": [
+                    "Attachment"
+                ],
+                "parameters": [
+                    {
+                        "name": "report",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "attachment",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    }
+                }
+            }
+        },
+        "/history": {
+            "get": {
+                "operationId": "heckler.history.index",
+                "tags": [
+                    "History"
+                ],
+                "parameters": [
+                    {
+                        "name": "subject_type",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "maxLength": 191
+                        }
+                    },
+                    {
+                        "name": "subject_id",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "maxLength": 191
+                        }
+                    },
+                    {
+                        "name": "action",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "maxLength": 191
+                        }
+                    },
+                    {
+                        "name": "per_page",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "integer",
+                                "null"
+                            ],
+                            "minimum": 1,
+                            "maximum": 100
+                        }
+                    },
+                    {
+                        "name": "cursor",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ]
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "anyOf": [
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "message": {
+                                                    "type": "string",
+                                                    "const": "Auditing is turned off for this package."
+                                                }
+                                            },
+                                            "required": [
+                                                "message"
+                                            ]
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "message": {
+                                                    "type": "string",
+                                                    "const": "No audit log is available."
+                                                }
+                                            },
+                                            "required": [
+                                                "message"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    }
+                }
+            }
+        },
+        "/reports": {
+            "get": {
+                "operationId": "heckler.reports.index",
+                "summary": "List your feedback reports, or with view-any and `all`, every report",
+                "tags": [
+                    "Report"
+                ],
+                "parameters": [
+                    {
+                        "name": "all",
+                        "in": "query",
+                        "schema": {
+                            "type": "boolean"
+                        }
+                    },
+                    {
+                        "name": "status",
+                        "in": "query",
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "$ref": "#/components/schemas/ReportStatus"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ]
+                        }
+                    },
+                    {
+                        "name": "public_status",
+                        "in": "query",
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "$ref": "#/components/schemas/PublicStatus"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ]
+                        }
+                    },
+                    {
+                        "name": "type",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "enum": [
+                                "bug",
+                                "idea",
+                                "question",
+                                "praise",
+                                "other",
+                                null
+                            ]
+                        }
+                    },
+                    {
+                        "name": "flag",
+                        "in": "query",
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "$ref": "#/components/schemas/Flag"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ]
+                        }
+                    },
+                    {
+                        "name": "sentiment",
+                        "in": "query",
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "$ref": "#/components/schemas/Sentiment"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ]
+                        }
+                    },
+                    {
+                        "name": "priority",
+                        "in": "query",
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "$ref": "#/components/schemas/Priority"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ]
+                        }
+                    },
+                    {
+                        "name": "tracker",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "maxLength": 32
+                        }
+                    },
+                    {
+                        "name": "issue_key",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "maxLength": 191
+                        }
+                    },
+                    {
+                        "name": "older_than_hours",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "integer",
+                                "null"
+                            ],
+                            "minimum": 0
+                        }
+                    },
+                    {
+                        "name": "overdue",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "boolean",
+                                "null"
+                            ]
+                        }
+                    },
+                    {
+                        "name": "sort",
+                        "in": "query",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "submitted_at",
+                                "-submitted_at",
+                                "age",
+                                "-age"
+                            ]
+                        }
+                    },
+                    {
+                        "name": "per_page",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "integer",
+                                "null"
+                            ],
+                            "minimum": 1,
+                            "maximum": 100
+                        }
+                    },
+                    {
+                        "name": "cursor",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ]
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Paginated set of `ReportResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/ReportResource"
+                                            }
+                                        },
+                                        "links": {
+                                            "type": "object",
+                                            "properties": {
+                                                "first": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "last": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "prev": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "next": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                }
+                                            },
+                                            "required": [
+                                                "first",
+                                                "last",
+                                                "prev",
+                                                "next"
+                                            ]
+                                        },
+                                        "meta": {
+                                            "type": "object",
+                                            "properties": {
+                                                "path": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ],
+                                                    "description": "Base path for paginator generated URLs."
+                                                },
+                                                "per_page": {
+                                                    "type": "integer",
+                                                    "description": "Number of items shown per page.",
+                                                    "minimum": 0
+                                                },
+                                                "next_cursor": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ],
+                                                    "description": "The \"cursor\" that points to the next set of items."
+                                                },
+                                                "prev_cursor": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ],
+                                                    "description": "The \"cursor\" that points to the previous set of items."
+                                                }
+                                            },
+                                            "required": [
+                                                "path",
+                                                "per_page",
+                                                "next_cursor",
+                                                "prev_cursor"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data",
+                                        "links",
+                                        "meta"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    }
+                }
+            },
+            "post": {
+                "operationId": "heckler.reports.store",
+                "summary": "Send feedback: JSON, or multipart/form-data when it carries attachments",
+                "tags": [
+                    "Report"
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/StoreReportRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "`ReportResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/ReportResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    }
+                }
+            }
+        },
+        "/reports/{report}": {
+            "get": {
+                "operationId": "heckler.reports.show",
+                "summary": "Show a feedback report",
+                "tags": [
+                    "Report"
+                ],
+                "parameters": [
+                    {
+                        "name": "report",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "`ReportResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/ReportResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    }
+                }
+            }
+        },
+        "/reports/{report}/consent": {
+            "patch": {
+                "operationId": "heckler.reports.consent",
+                "summary": "Give or withdraw your consent to hear about a report's status",
+                "tags": [
+                    "Report"
+                ],
+                "parameters": [
+                    {
+                        "name": "report",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/UpdateReportConsentRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "`ReportResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/ReportResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    }
+                }
+            }
+        },
+        "/reports/{report}/approve": {
+            "post": {
+                "operationId": "heckler.reports.approve",
+                "summary": "Approve a report for filing, with any overrides",
+                "tags": [
+                    "Report"
+                ],
+                "parameters": [
+                    {
+                        "name": "report",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ApproveReportRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "202": {
+                        "description": "`ReportResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/ReportResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    }
+                }
+            }
+        },
+        "/reports/{report}/retry": {
+            "post": {
+                "operationId": "heckler.reports.retry",
+                "summary": "Send a deferred, failed or stuck report back through the pipeline",
+                "tags": [
+                    "Report"
+                ],
+                "parameters": [
+                    {
+                        "name": "report",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "202": {
+                        "description": "`ReportResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/ReportResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    }
+                }
+            }
+        },
+        "/reports/{report}/dismiss": {
+            "post": {
+                "operationId": "heckler.reports.dismiss",
+                "summary": "Dismiss a report without filing it",
+                "tags": [
+                    "Report"
+                ],
+                "parameters": [
+                    {
+                        "name": "report",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/DismissReportRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "`ReportResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/ReportResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    }
+                }
+            }
+        },
+        "/reports/{report}/unsubscribe": {
+            "get": {
+                "operationId": "heckler.reports.unsubscribe",
+                "summary": "Stop status updates about one report (signed link from a notification)",
+                "tags": [
+                    "Unsubscribe"
+                ],
+                "parameters": [
+                    {
+                        "name": "report",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "anyOf": [
+                                        {
+                                            "type": "object"
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "reference": {
+                                                            "type": "string"
+                                                        },
+                                                        "contact_consent": {
+                                                            "type": "string"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "reference",
+                                                        "contact_consent"
+                                                    ]
+                                                }
+                                            },
+                                            "required": [
+                                                "data"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        }
+    },
+    "components": {
+        "schemas": {
+            "ApproveReportRequest": {
+                "type": "object",
+                "properties": {
+                    "type": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "enum": [
+                            "bug",
+                            "idea",
+                            "question",
+                            "praise",
+                            "other",
+                            null
+                        ]
+                    },
+                    "summary": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 255
+                    },
+                    "priority": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/Priority"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "decision": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/TriageOutcome"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "duplicate_of": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "pattern": "^[A-Za-z0-9][A-Za-z0-9_.\\/#-]*$",
+                        "maxLength": 191
+                    },
+                    "public_note": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 500
+                    }
+                },
+                "title": "ApproveReportRequest"
+            },
+            "DismissReportRequest": {
+                "type": "object",
+                "properties": {
+                    "reason": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 255
+                    },
+                    "public_note": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 500
+                    }
+                },
+                "title": "DismissReportRequest"
+            },
+            "Flag": {
+                "type": "string",
+                "description": "Why triage parked a report for a person to look at. A flag never files, dismisses or deletes anything by itself.\n",
+                "enum": [
+                    "spam",
+                    "abuse"
+                ],
+                "title": "Flag"
+            },
+            "Priority": {
+                "type": "string",
+                "description": "How urgent a report is, as triage or a reviewer sets it. The tracker driver maps it to its own priorities (`tracker.{driver}.priority_map`).\n",
+                "enum": [
+                    "low",
+                    "normal",
+                    "high",
+                    "urgent"
+                ],
+                "title": "Priority"
+            },
+            "PublicStatus": {
+                "type": "string",
+                "description": "What a reporter is told about their report. It is derived from the pipeline status and the issue's state (PublicStatusResolver), never typed in.\n",
+                "enum": [
+                    "received",
+                    "under_review",
+                    "planned",
+                    "in_progress",
+                    "completed",
+                    "closed"
+                ],
+                "title": "PublicStatus"
+            },
+            "ReportResource": {
+                "properties": {
+                    "reference": {
+                        "description": "The report's reference, its only public identifier.",
+                        "type": "string"
+                    },
+                    "type": {
+                        "description": "The type the sender picked (or the default).",
+                        "type": "string"
+                    },
+                    "message": {
+                        "type": "string"
+                    },
+                    "page": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "public_status": {
+                        "description": "The status the sender is shown.",
+                        "enum": [
+                            "received",
+                            "under_review",
+                            "planned",
+                            "in_progress",
+                            "completed",
+                            "closed"
+                        ],
+                        "type": "string"
+                    },
+                    "public_note": {
+                        "description": "A note from the team to the sender.",
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "submitted_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "contact_consent": {
+                        "description": "Whether the sender agreed to be told when the status changes.",
+                        "type": "boolean"
+                    },
+                    "attachments": {
+                        "items": {
+                            "properties": {
+                                "id": {
+                                    "description": "The attachment id, within its report.",
+                                    "type": "string"
+                                },
+                                "name": {
+                                    "type": "string"
+                                },
+                                "mime": {
+                                    "description": "The type sniffed from the content.",
+                                    "type": "string"
+                                },
+                                "size": {
+                                    "description": "Bytes.",
+                                    "type": "integer"
+                                },
+                                "scan_status": {
+                                    "enum": [
+                                        "pending",
+                                        "clean",
+                                        "infected",
+                                        "unscanned",
+                                        "error"
+                                    ],
+                                    "type": "string"
+                                }
+                            },
+                            "type": "object",
+                            "required": [
+                                "id",
+                                "name",
+                                "mime",
+                                "size",
+                                "scan_status"
+                            ]
+                        },
+                        "type": "array"
+                    },
+                    "status": {
+                        "description": "The internal status (inbox only).",
+                        "enum": [
+                            "received",
+                            "triaging",
+                            "awaiting_review",
+                            "flagged",
+                            "filing",
+                            "filed",
+                            "deferred",
+                            "failed",
+                            "dismissed",
+                            "resolved"
+                        ],
+                        "type": "string"
+                    },
+                    "suggested_type": {
+                        "description": "The type triage suggested.",
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "sentiment": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "priority": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "flag": {
+                        "description": "spam or abuse; null when not flagged.",
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "summary": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "reasoning": {
+                        "description": "Why triage decided as it did.",
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "decision": {
+                        "description": "The decision filing acts on: outcome, duplicate_of, related_to and by (triage or review).",
+                        "type": [
+                            "object",
+                            "null"
+                        ]
+                    },
+                    "redactions": {
+                        "description": "How many sensitive values redaction found.",
+                        "type": "integer"
+                    },
+                    "surface": {
+                        "description": "Where it was sent from: api, mcp, ...",
+                        "type": "string"
+                    },
+                    "server": {
+                        "description": "The MCP server it was sent through.",
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "metadata": {
+                        "type": [
+                            "object",
+                            "null"
+                        ]
+                    },
+                    "attempts": {
+                        "type": "integer"
+                    },
+                    "last_error": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "outcome": {
+                        "description": "new or duplicate, once filed.",
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "tracker": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "issue_key": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "issue_url": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "related_key": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "issue_state": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "issue_resolution": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "reporter": {
+                        "properties": {
+                            "type": {
+                                "type": "string"
+                            },
+                            "id": {
+                                "type": "string"
+                            }
+                        },
+                        "type": [
+                            "object",
+                            "null"
+                        ],
+                        "required": [
+                            "type",
+                            "id"
+                        ]
+                    },
+                    "organization": {
+                        "properties": {
+                            "type": {
+                                "type": "string"
+                            },
+                            "id": {
+                                "type": "string"
+                            }
+                        },
+                        "type": [
+                            "object",
+                            "null"
+                        ],
+                        "required": [
+                            "type",
+                            "id"
+                        ]
+                    },
+                    "reviewed_by": {
+                        "properties": {
+                            "type": {
+                                "type": "string"
+                            },
+                            "id": {
+                                "type": "string"
+                            }
+                        },
+                        "type": [
+                            "object",
+                            "null"
+                        ],
+                        "required": [
+                            "type",
+                            "id"
+                        ]
+                    },
+                    "reviewed_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "triaged_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "filed_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "resolved_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "synced_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "age_hours": {
+                        "description": "Whole hours since it was sent.",
+                        "type": "integer"
+                    },
+                    "overdue": {
+                        "description": "Waiting for action longer than heckler.sla.review_hours.",
+                        "type": "boolean"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "reference",
+                    "type",
+                    "message",
+                    "page",
+                    "public_status",
+                    "public_note",
+                    "submitted_at",
+                    "contact_consent",
+                    "attachments"
+                ],
+                "title": "ReportResource"
+            },
+            "ReportStatus": {
+                "type": "string",
+                "description": "Where a report is in the pipeline. `canTransitionTo()` is the single source of the allowed moves: the model refuses any other status change, and `ReportModel::claim()` checks it before its conditional update.\n",
+                "enum": [
+                    "received",
+                    "triaging",
+                    "awaiting_review",
+                    "flagged",
+                    "filing",
+                    "filed",
+                    "deferred",
+                    "failed",
+                    "dismissed",
+                    "resolved"
+                ],
+                "title": "ReportStatus"
+            },
+            "Sentiment": {
+                "type": "string",
+                "description": "How the reporter seems to feel, as triage reads it.\n",
+                "enum": [
+                    "negative",
+                    "neutral",
+                    "positive"
+                ],
+                "title": "Sentiment"
+            },
+            "StoreReportRequest": {
+                "type": "object",
+                "properties": {
+                    "message": {
+                        "type": "string",
+                        "maxLength": 5000
+                    },
+                    "type": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "enum": [
+                            "bug",
+                            "idea",
+                            "question",
+                            "praise",
+                            "other",
+                            null
+                        ]
+                    },
+                    "contact_consent": {
+                        "type": "boolean"
+                    },
+                    "page": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 2048
+                    },
+                    "metadata": {
+                        "type": [
+                            "array",
+                            "null"
+                        ],
+                        "items": {
+                            "type": "string",
+                            "maxLength": 200
+                        },
+                        "maxItems": 10
+                    },
+                    "attachments": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "message"
+                ],
+                "title": "StoreReportRequest"
+            },
+            "TriageOutcome": {
+                "type": "string",
+                "description": "Whether a report became a new issue or joined an existing one.\n",
+                "enum": [
+                    "new",
+                    "duplicate"
+                ],
+                "title": "TriageOutcome"
+            },
+            "UpdateReportConsentRequest": {
+                "type": "object",
+                "properties": {
+                    "contact_consent": {
+                        "type": "boolean"
+                    }
+                },
+                "required": [
+                    "contact_consent"
+                ],
+                "title": "UpdateReportConsentRequest"
+            }
+        },
+        "responses": {
+            "AuthenticationException": {
+                "description": "Unauthenticated",
+                "content": {
+                    "application/json": {
+                        "schema": {
+                            "type": "object",
+                            "properties": {
+                                "message": {
+                                    "type": "string",
+                                    "description": "Error overview."
+                                }
+                            },
+                            "required": [
+                                "message"
+                            ]
+                        }
+                    }
+                }
+            },
+            "ValidationException": {
+                "description": "Validation error",
+                "content": {
+                    "application/json": {
+                        "schema": {
+                            "type": "object",
+                            "properties": {
+                                "message": {
+                                    "type": "string",
+                                    "description": "Errors overview."
+                                },
+                                "errors": {
+                                    "type": "object",
+                                    "description": "A detailed description of each field that failed validation.",
+                                    "additionalProperties": {
+                                        "type": "array",
+                                        "items": {
+                                            "type": "string"
+                                        }
+                                    }
+                                }
+                            },
+                            "required": [
+                                "message",
+                                "errors"
+                            ]
+                        }
+                    }
+                }
+            },
+            "AuthorizationException": {
+                "description": "Authorization error",
+                "content": {
+                    "application/json": {
+                        "schema": {
+                            "type": "object",
+                            "properties": {
+                                "message": {
+                                    "type": "string",
+                                    "description": "Error overview."
+                                }
+                            },
+                            "required": [
+                                "message"
+                            ]
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

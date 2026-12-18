@@ -1,0 +1,16 @@
+id: 2026-12-18-1309-heckler-v1-capture-triage-file-and-sync
+title: 'Heckler v1: capture, triage, file and sync product feedback'
+status: done
+created: '2026-12-18 13:09'
+source: '<host-app>/docs/agent/product/parity/new-packages/feedback/ (draft revision 2)'
+standards:
+  refactor-circus/standards:
+    version: dev-main
+    reference: d295e8d37ff0
+new_packages:
+  - name: Heckler
+    type: laravel
+    description: 'Product feedback for Laravel: capture, agent triage, issue-tracker filing and two-way sync'
+    features: [config, routes, views, migrations, commands, facade, boost-skill]
+    depends_on: [Keystone, Keen, Cortex, Impex]
+approval: 'Draft revision 2 approved by the product owner; open questions delegated (decisions.md, pending owner review).'

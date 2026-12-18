@@ -1,0 +1,14 @@
+{
+    "timestamp": 1765011700000,
+    "webhookEvent": "jira:issue_deleted",
+    "issue_event_type_name": "issue_deleted",
+    "issue": {
+        "id": "10001",
+        "key": "FB-1",
+        "fields": {
+            "project": {"key": "FB"},
+            "status": {"name": "To Do", "statusCategory": {"key": "new"}},
+            "summary": "Export button does nothing"
+        }
+    }
+}

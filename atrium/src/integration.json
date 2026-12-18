@@ -1,0 +1,91 @@
+{
+  "$schema": "../node_modules/@refactor-circus/atrium/schema/integration.schema.json",
+  "version": 1,
+  "key": "heckler",
+  "label": "Heckler",
+  "features": [
+    "heckler.atrium"
+  ],
+  "navigation": [
+    {
+      "label": "Feedback",
+      "path": "/heckler/reports",
+      "icon": "i-lucide-message-square-warning",
+      "group": "Heckler",
+      "sort": 80
+    }
+  ],
+  "widgets": [
+    {
+      "key": "heckler.send",
+      "label": "Send feedback",
+      "description": "Tell the team about a bug, an idea or a question, with an optional screenshot.",
+      "icon": "i-lucide-message-square-plus",
+      "size": {
+        "width": 4,
+        "height": 4
+      },
+      "min_size": {
+        "width": 3,
+        "height": 3
+      }
+    }
+  ],
+  "actions": [
+    {
+      "key": "heckler.send",
+      "label": "Send feedback",
+      "icon": "i-lucide-message-square-plus"
+    }
+  ],
+  "screens": [
+    {
+      "key": "heckler.reports",
+      "kind": "list",
+      "path": "/heckler/reports",
+      "options": {
+        "types": {
+          "$config": "atrium.integrations.heckler.types",
+          "type": "string-map",
+          "default": {
+            "bug": "Bug",
+            "idea": "Idea",
+            "question": "Question",
+            "praise": "Praise",
+            "other": "Other"
+          }
+        },
+        "default_type": {
+          "$config": "heckler.submissions.default_type",
+          "type": "string",
+          "default": "other"
+        },
+        "message_min_length": {
+          "$config": "heckler.submissions.message_min_length",
+          "type": "positive-int",
+          "default": 10
+        },
+        "message_max_length": {
+          "$config": "heckler.submissions.message_max_length",
+          "type": "positive-int",
+          "default": 5000
+        },
+        "attachments": {
+          "$config": "heckler.attachments.enabled",
+          "type": "bool",
+          "default": false
+        },
+        "max_files": {
+          "$config": "heckler.attachments.max_files",
+          "type": "positive-int",
+          "default": 3
+        }
+      }
+    },
+    {
+      "key": "heckler.report",
+      "kind": "detail",
+      "path": "/heckler/reports/:report"
+    }
+  ]
+}

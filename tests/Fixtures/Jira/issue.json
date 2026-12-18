@@ -1,0 +1,11 @@
+{
+    "id": "10001",
+    "key": "FB-1",
+    "self": "https://api.atlassian.com/ex/jira/cloud-1/rest/api/3/issue/10001",
+    "fields": {
+        "project": {"id": "10000", "key": "FB", "name": "Feedback"},
+        "status": {"name": "In Progress", "statusCategory": {"id": 4, "key": "indeterminate", "name": "In Progress"}},
+        "resolution": null,
+        "updated": "2026-12-01T10:00:00.000+0000"
+    }
+}
