@@ -556,3 +556,34 @@ Status: done. `composer test` green (PHPStan 0 errors, Pint passed, type coverag
 
 - Nothing in the group is left undone. No network call: the tracker is `fakeTracker()`, mail goes to the `array` transport.
 - Group 10: see the unsubscribe route note above. Group 11: README privacy section should say other people's comments, issue history and the vendor's backups are out of reach (AC 73), and document `notified_statuses` once-per-status behaviour and the List-Unsubscribe headers.
+
+## Group 11: Docs
+
+Status: done (11.1, 11.2). 11.3, the full `composer test` gate, is left to the coordinator, because Group 10 ran Testbench in the same worktree at the same time. Run here: `vendor/bin/pest tests/Unit/DocsTest.php` (37 passed / 184 assertions), `vendor/bin/pest tests/Unit` (106 passed / 328 assertions), `vendor/bin/pint tests/Unit/DocsTest.php` (passed). PHPStan does not cover `tests/`; DocsTest is fully typed for type coverage.
+
+### Files added or changed
+
+- `README.md`: rewritten. Sections: Installation (Keen/Impex/Cortex/Heckler migrations, Passport `auth:api`, queue, schedule), Local-only mode, Types (incl. `ReportKeptInInboxActionEvent`, Q-6), The pipeline and review mode, Jira (OAuth vs basic, gateway, scoping, idempotency label, admin webhook with shared secret only (Q-8), the Impex endpoint `POST {impex prefix}/channels/heckler.jira`, secret rotation), Sync and reconcile, Kill switches (`gateUsing` + a host-side PennantPlus example), Host hooks, How triage is kept safe (OWASP LLM Top 10 2025 table), Privacy (stored, what leaves to whom, pseudonym key (Q-10), redaction and its limits, consent, retention, export, erasure incl. tracker redaction (Q-7) and what is out of reach, processors), Attachments and scanning, Notifications (once per status via `notified_statuses`, RFC 8058 headers), Accessibility (WCAG 2.2 AA; widget + nav, no shell action (Q-5)), HTTP API, MCP (7 tools), Atrium, Permissions (4 abilities), Console commands (5), Testing your app, Writing a tracker driver (contract, capabilities incl. `RedactsContent`, write guard, renderer rules, Linear/GitHub table from AC 52), Configuration (every top-level key), Not built yet (D-11), What is not verified.
+- `CHANGELOG.md`: an `[Unreleased]` entry (to be tagged v0.1.0) with `### Added`; the scaffold's placeholder `v0.1.0 - 202x-xx-xx` section removed, since nothing was released.
+- `resources/boost/skills/heckler-development/SKILL.md`: rewritten for host integration, frontmatter as Tarmac's.
+- `tests/Unit/DocsTest.php` (new).
+
+### Public APIs for later groups
+
+None. DocsTest reads the code, so a later change must keep the README in step: top-level keys of `config/heckler.php` (in `## Configuration`, backticked), tool names from `HecklerServer::TOOLS` (`#[Name]`, else `$name`, else kebab basename; also pinned to the 7 names), `HecklerAbilities::ABILITIES` keys (in `## Permissions`), the public `*Using`/`extend*`/`fake*` methods of `Heckler` (as `Heckler::{hook}(`, pinned to the 10 hooks), the `heckler:*` signatures of `src/Domains/*/Console/Commands/*.php` (pinned to the 5), the AC 90 section headings, and the CHANGELOG / skill basics.
+
+### Decisions (decided during build, pending owner review)
+
+1. **DocsTest lives in `tests/Unit`**, not `tests/Feature` as tasks.md lists, so it runs framework-free (no Testbench): it `require`s the config file, reflects on classes and reads files.
+2. **"Every hook" means the public `*Using()`, `extend*()` and `fake*()` methods of `Heckler`** (AC 88's list), not the getters (`allows`, `facts`, `reportUrl`, ...).
+3. **The README documents the Atrium module from AC 86/87 and Group 10's brief**, written while Group 10 was building it. Its build command line (`pnpm install && pnpm typecheck && pnpm test && pnpm build`) follows Tarmac's; check it against Group 10's `atrium/package.json` at the gate.
+4. **Jira permissions named in the README** (browse, create issues, add comments, link issues, create attachments, edit issues and own comments) are what the driver's calls need, from Atlassian's docs; not checked against a live project.
+
+### Deviations
+
+None.
+
+### Left undone / notes
+
+- 11.3 (full gate) for the coordinator.
+- If Group 10 changes the client package name, `createHecklerClient`, the widget key `heckler.send` or the module's screens, update the README's HTTP API and Atrium sections and the CHANGELOG line.

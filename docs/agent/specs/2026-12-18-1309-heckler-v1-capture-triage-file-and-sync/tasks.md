@@ -97,6 +97,6 @@ depends on: 10
 files: README.md, CHANGELOG.md, resources/boost/skills/heckler-development/SKILL.md, tests/Feature/DocsTest.php
 criteria: 90, 91
 
-- [ ] 11.1 Write DocsTest: README names every config section, MCP tool, ability, hook and console command
-- [ ] 11.2 Write README, CHANGELOG and the Boost skill
+- [x] 11.1 Write DocsTest: README names every config section, MCP tool, ability, hook and console command
+- [x] 11.2 Write README, CHANGELOG and the Boost skill
 - [ ] 11.3 Run composer test; all green
