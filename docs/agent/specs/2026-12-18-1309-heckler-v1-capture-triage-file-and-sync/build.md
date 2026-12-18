@@ -329,3 +329,59 @@ Namespace prefix `RefactorCircus\Heckler\Domains\Triage\`.
 - Nothing in the group is left undone. No model or tracker is called: the agent runs on `HecklerTriageAgent::fake()`, the tracker on `fakeTracker()`.
 - Group 6: TriageReportJob catches `TrackerRateLimitedException` → `release($e->retryAfterSeconds)`; any other `Throwable` → rethrow until the last try, then `failOpen()` (null → `failed`). Record `suggested_type` from `$decision->type` (null when untriaged), and map flags/priorities as above. A flagged decision parks at `flagged` (AC 43).
 - Group 8: Keen's `AuditHooks` have nothing to redact on the triage events.
+
+## Group 6: Pipeline and filing
+
+Status: done. `composer test` green (PHPStan 0 errors, Pint passed, type coverage 100.0%, Pest 707 passed / 1914 assertions; 81 of them in the six new test files).
+
+### Files added or changed
+
+- `src/Domains/Report/Jobs/{TriageReportJob, FileReportJob}.php`, `src/Domains/Report/Jobs/Concerns/RunsOnThePipeline.php` (queue/tries/backoff from `heckler.pipeline`, `filingAllowed()`, `isLastTry()`, `errorCode()`, `logFailure()`)
+- `src/Domains/Report/Listeners/StartReportPipeline.php`
+- `src/Domains/Report/Actions/FileReportAction.php`
+- `src/Domains/Report/Support/{IssueBodyBuilder, Pseudonym}.php`
+- `src/Domains/Report/Events/ReportKeptInInboxActionEvent.php`
+- Outside the group's list: `src/Domains/Report/Events/{ReportFilingActionEvent, ReportFiledActionEvent}.php` (AC 21's event pair); `src/Domains/Report/Support/Pipeline.php` (filled in); `src/Domains/Report/ReportServiceProvider.php` (listener registration); `tests/Pest.php` (`FileReportAction` in `$internal`); `tests/TestCase.php` (`Http::preventStrayRequests()` in `setUp()`, so no test can reach a real model or tracker); `tests/Feature/Report/SubmitReportTest.php` (`beforeEach(fakePipeline())`: a submit now starts the pipeline, and on the sync queue that ran the real agent).
+- Tests: `tests/Feature/Report/{TriageReportJobTest, FileReportJobTest, FileReportActionTest, PipelineTest, LogsTest, ReporterIdentityTest}.php`
+
+### Public APIs for later groups
+
+Namespace prefix `RefactorCircus\Heckler\Domains\Report\`.
+
+- `Support\Pipeline::dispatchTriage(ReportModel)` / `dispatchFiling(ReportModel)` now queue `Jobs\TriageReportJob` / `Jobs\FileReportJob` with `afterCommit()`. `fakePipeline()` still replaces them in tests.
+- `Jobs\TriageReportJob(string $reportId)`, `Jobs\FileReportJob(string $reportId)`: public `reportId`, `tries`, `backoff`; `failed(?Throwable)`. `FileReportJob` constants `CAP = 'cap'`, `INFECTED = 'attachment_infected'`, `FILING_OFF = 'filing_off'`, `SCAN_POLL_SECONDS = 60`. Group 9's `heckler:retry` goes through `RetryReportAction` as before.
+- `Listeners\StartReportPipeline` on `ReportSubmittedActionEvent` (registered in `ReportServiceProvider::boot()`).
+- `Actions\FileReportAction::execute(ReportModel $report, TriageDecision $decision): ReportModel` (internal). Expects the report in `filing`; records with `claim(Filing, Filed, ...)`. Throws `TrackerRateLimitedException`, `PseudonymKeyMissingException` and other tracker errors to the job.
+- `Support\IssueBodyBuilder`: `summary(ReportModel, TriageDecision): string`, `issue(ReportModel, TriageDecision, ?string $possiblyRelated = null, list<string> $notes = []): IssueBody`, `comment(ReportModel, TriageDecision): IssueBody`, `facts(ReportModel): array<string, ?string>`; constants `NONE`, `PSEUDONYMOUS`, `IDENTITY`. **Group 9's RedactTrackerCopyJob** can reuse nothing here but should build its notice with `IssueBody` too.
+- `Support\Pseudonym::for(string $userType, string $userId): string` (HMAC-SHA256 of `"{type}:{id}"` keyed by `heckler.pseudonym_key`; throws `PseudonymKeyMissingException`).
+- Events: `ReportFilingActionEvent(reportId, reference, decision, ?duplicateOf)`, `ReportFiledActionEvent(reportId, reference, TriageOutcome outcome, tracker, issueKey, alreadyFiled)`, `ReportKeptInInboxActionEvent(reference, type)` (a finished event, so Keen audits it after commit). None carries text (AC 25); Group 8's Keen hooks have nothing to redact on them.
+- Rows: triage writes `suggested_type` (null when untriaged), `sentiment`, `priority`, `flag` (null for `none`), `summary`, `reasoning`, `decision` (`by: triage`), `triaged_at`; inbox types also `filed_at` (no `tracker`). Filing writes `outcome`, `tracker`, `issue_id|key|url`, `related_key` (new only), `issue_comment_id` (duplicates), `issue_state`, `issue_resolution`, `filed_at`, `synced_at`, and `attachments.tracker_attachment_id`.
+
+### Decisions (decided during build, pending owner review)
+
+1. **FileReportJob's claim keeps the status.** `filing → filing` is no transition, and the report is already `filing` when the job runs (approval, retry or auto triage moved it). The claim is one conditional update, `WHERE status = filing AND attempts = {what the job read}`, that increments `attempts` and touches `updated_at`; 0 rows means another run took it. Consequently "back to the pre-claim status" on a rate limit means the report simply stays `filing` and the job is released; the `filing → awaiting_review` transition of AC 6 is not used by the pipeline.
+2. **Scan wait re-dispatches instead of `release()`.** While a scan is pending (and `scan_wait_minutes` from the oldest pending upload has not passed), FileReportJob queues a delayed copy of itself (60 s, or less near the deadline) and ends, so the wait spends none of `pipeline.tries` (3 tries could never cover 30 minutes). After the deadline it files without the pending files and the body says so.
+3. **An infected attachment parks the report at `awaiting_review`** with `last_error = attachment_infected` (AC 20 "flags the report"; `flagged` is not reachable from `filing`, and `Flag` is spam/abuse only). It files once a reviewer approves after the scan (`reviewed_at` later than the infected file's `scanned_at`), never forwarding the infected file and noting it in the body.
+4. **Deferred because filing is off** records `last_error = filing_off` (in triage and in the filing job), beside AC 19's `cap`.
+5. **The gate is asked with no user** in the listener and both jobs (`allows('feedback', null)`, `allows('filing', null)`), as `gateUsing()`'s docblock says for queued jobs. `feedback` off: the listener queues nothing and the triage job does nothing (the report rests at `received`); the filing job defers.
+6. **Triage retries put the report back.** A non-rate-limit error before the last try moves `triaging → received` and rethrows (Laravel retries with `backoff`); on the last try the report stays `triaging` so `failed()` moves it to `failed`. `failed()` also fails a report left at `received` by rate-limit releases that used up the tries (`received → triaging → failed`). Untriaged (fail-open or triage off) still sets `triaged_at`.
+7. **A missing pseudonym key fails the filing job at once** (`$this->fail()`), as AC 72 says the job records it as `failed`, rather than retrying a config error.
+8. **`last_error` is `{ClassBasename}` or `{ClassBasename}:{code}`** (e.g. `TrackerRateLimitedException:429`), never the message. Logs are one `warning` with `{reference, exception: FQCN}`.
+9. **NativeIdempotency skips the lookup**: a driver that passes the key to the vendor makes `create()` itself idempotent, so `findByIdempotencyKey()` is only called for the others.
+10. **The outbound cap counts reports with a `tracker` and `filed_at` in the last hour** (inbox-only reports don't count), and defers when that count is already `>= max_per_hour`.
+11. **Upload failures are reported and swallowed** like link failures: the issue stands and the file stays in the inbox. Body notes: "N attachment(s) in the feedback inbox." (no upload capability), "N attachment(s) not forwarded: their scan did not finish in time. …", "N attachment(s) not forwarded: they did not pass the scan."
+12. **Facts and identity**: `include_reporter = none` and `include_organization = false` omit the fact; a missing organization or deleted user renders "—". Identity joins the configured attributes with ", " and is not redacted (it is the host's explicit choice); everything else from the report or model (message, page path, metadata values, host facts, summary, reasoning) is redacted. The pseudonym is the full 64-hex HMAC.
+13. **The reporter is read through the morph map** (`Relation::getMorphedModel()` or the class) at filing time; a non-Eloquent reporter counts as gone.
+14. **Test infrastructure**: `TestCase::setUp()` calls `Http::preventStrayRequests()` for every Feature test, because wiring the listener made unfaked submits run the real agent on the sync queue.
+
+### Deviations
+
+- `actions/actions-events` (input is a Data object): `FileReportAction::handle(ReportModel $report, TriageDecision $decision)` takes the model and the decision value, as AC 21 specifies.
+- `actions/actions-events` ("the starting event carries the input"): `ReportFilingActionEvent` carries ids, the outcome and the duplicate key, not the model or decision text (AC 25).
+
+### Left undone / notes for later groups
+
+- Nothing in the group is left undone. No real network call: tests use `fakeTracker()`, `fakeTriage()` and `HecklerTriageAgent::fake()`, under `Http::preventStrayRequests()`.
+- Group 7: `ApplyIssueSnapshotAction` should leave `issue_comment_id`/`outcome` alone; a report filed by FileReportAction already has `issue_state` and `synced_at`.
+- Group 8: list/show filters can rely on `last_error` codes `cap`, `filing_off`, `attachment_infected`; the admin resource may show them.
+- Group 9: `ForgetReporterAction` reads `outcome`, `issue_key` and `issue_comment_id` as written here.

@@ -18,6 +18,7 @@ use RefactorCircus\Heckler\Domains\Report\Enums\ReportStatus;
 use RefactorCircus\Heckler\Domains\Report\Events\ReportSubmittedActionEvent;
 use RefactorCircus\Heckler\Domains\Report\Events\ReportSubmittingActionEvent;
 use RefactorCircus\Heckler\Domains\Report\Models\ReportModel;
+use RefactorCircus\Heckler\Domains\Report\Support\Pipeline;
 use RefactorCircus\Heckler\Domains\Report\Support\ReportContext;
 use RefactorCircus\Heckler\Facades\Heckler;
 use RefactorCircus\Keystone\Support\Surface;
@@ -28,6 +29,9 @@ use RefactorCircus\Keystone\Support\Surface;
  */
 
 const SUBMITTED_MESSAGE = 'The export button does nothing on the orders page.';
+
+// The pipeline a submit starts is PipelineTest's; here it only records.
+beforeEach(fn (): Pipeline => fakePipeline());
 
 /**
  * Submit as a surface does: validate the input with the Data's rules, then

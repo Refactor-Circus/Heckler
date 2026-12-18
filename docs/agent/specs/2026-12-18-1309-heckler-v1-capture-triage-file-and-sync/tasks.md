@@ -52,9 +52,9 @@ depends on: 4, 5
 files: src/Domains/Report/{Jobs,Listeners}/**, src/Domains/Report/Actions/FileReportAction.php, src/Domains/Report/Support/{IssueBodyBuilder,Pseudonym}.php, src/Domains/Report/Events/ReportKeptInInboxActionEvent.php, tests/Feature/Report/{TriageReportJobTest,FileReportJobTest,FileReportActionTest,PipelineTest,LogsTest,ReporterIdentityTest}.php
 criteria: 12, 12a, 16, 17, 19, 20, 21, 25, 61, 72, 75, 92 (job tests), 93 (review mode, reviewer's duplicate refused, ambiguous create retry, inbox types, spam flag, injection fixture, outbound cap, attachments wait)
 
-- [ ] 6.1 Write tests: listener dispatch rules, TriageReportJob claim/lost claim/routing/rate-limit release/failed(), FileReportJob allowed check/claim/cap/scan wait/rate-limit release/failed(), FileReportAction (already filed by key, verified duplicate comments and stores comment id, unverified duplicate filed new, new with link, link failure swallowed, attachments uploaded or listed, body facts, redaction before the tracker), include_reporter none/pseudonymous/identity (deleted user "—", missing key throws), prompt injection never changes the target, logs and job payloads never contain the message
-- [ ] 6.2 Implement StartReportPipeline, TriageReportJob, FileReportJob, FileReportAction, IssueBodyBuilder, Pseudonym, ReportKeptInInboxActionEvent
-- [ ] 6.3 Run composer test:unit; all green
+- [x] 6.1 Write tests: listener dispatch rules, TriageReportJob claim/lost claim/routing/rate-limit release/failed(), FileReportJob allowed check/claim/cap/scan wait/rate-limit release/failed(), FileReportAction (already filed by key, verified duplicate comments and stores comment id, unverified duplicate filed new, new with link, link failure swallowed, attachments uploaded or listed, body facts, redaction before the tracker), include_reporter none/pseudonymous/identity (deleted user "—", missing key throws), prompt injection never changes the target, logs and job payloads never contain the message
+- [x] 6.2 Implement StartReportPipeline, TriageReportJob, FileReportJob, FileReportAction, IssueBodyBuilder, Pseudonym, ReportKeptInInboxActionEvent
+- [x] 6.3 Run composer test:unit; all green
 
 ## Group 7: Two-way sync
 depends on: 6

@@ -129,6 +129,8 @@ function parityGaps(): array
         'ScanAttachmentAction' => ['http', 'mcp'],
         // Run by the triage job.
         'TriageReportAction' => ['http', 'mcp'],
+        // Run by the filing job.
+        'FileReportAction' => ['http', 'mcp'],
         // TODO Group 8: the report actions get their requests and tools;
         // remove these then.
         'SubmitReportAction' => ['http', 'mcp'],

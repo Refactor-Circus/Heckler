@@ -6,6 +6,7 @@ namespace RefactorCircus\Heckler\Tests;
 
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\Auth\Factory as AuthFactory;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Schema;
 use Laravel\Ai\AiServiceProvider;
 use Laravel\Mcp\Server\McpServiceProvider;
@@ -47,6 +48,17 @@ abstract class TestCase extends Orchestra
             CortexServiceProvider::class,
             HecklerServiceProvider::class,
         ];
+    }
+
+    /**
+     * No test reaches a real tracker or model: an unfaked HTTP request
+     * fails the test.
+     */
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        Http::preventStrayRequests();
     }
 
     /**
