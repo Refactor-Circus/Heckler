@@ -266,3 +266,66 @@ Namespace prefix `RefactorCircus\Heckler\Domains\Report\`.
 - Group 6: fill `Support\Pipeline`; write `decision` and the classification in TriageReportJob; claim with `ReportModel::claim()`; FileReportAction records `outcome`, issue fields, `issue_comment_id` and `status = filed` in one update (or `claim(Filing, Filed, [...])`, which derives the public status).
 - Group 8: remove the five report actions from `$internal` in `tests/Pest.php`; the requests check the `feedback`/`submit` switches and `submissions.enabled` (the action does not); `ReportPolicy` abilities are `viewAny`, `view`, `create`, `updateConsent`, `approve`, `retry`, `dismiss`; the attachment route can authorise with `AttachmentPolicy::view` directly.
 - Group 9: forget/export should use `ReportModel::query()->ownedBy($user)` and `AttachmentModel::purge()`.
+
+## Group 5: Triage domain
+
+Status: done. `composer test` green (PHPStan 0 errors, Pint passed, type coverage 100.0%, Pest 626 passed / 1476 assertions; 71 of them in `tests/Feature/Triage`).
+
+### Files added or changed
+
+- `src/Domains/Triage/Agents/HecklerTriageAgent.php`
+- `src/Domains/Triage/Tools/SearchOpenIssuesTool.php`
+- `src/Domains/Triage/Data/{TriageDecision, TriageReportData}.php`
+- `src/Domains/Triage/Actions/TriageReportAction.php`
+- `src/Domains/Triage/Contracts/Triager.php`, `Services/AgentTriager.php`, `Testing/FakeTriager.php`, `Support/Fence.php`
+- `src/Domains/Triage/Events/{ReportTriagingActionEvent, ReportTriagedActionEvent}.php`
+- `src/Domains/Triage/TriageServiceProvider.php` (bindings, Cortex registration)
+- `src/Heckler.php` (`fakeTriage`), `src/Facades/Heckler.php` (docblock)
+- Outside the group's list: `tests/Pest.php` (`TriageReportAction` in `$internal` of `parityGaps()`).
+- Tests: `tests/Feature/Triage/{TriageDecisionTest, SearchOpenIssuesToolTest, TriageAgentTest, TriageReportActionTest}.php`
+
+### Public APIs for later groups
+
+Namespace prefix `RefactorCircus\Heckler\Domains\Triage\`.
+
+- **`Actions\TriageReportAction`** (internal):
+  - `execute(TriageReportData $data): TriageDecision`. It redacts `message` itself through `Support\Redaction\Redactor` (so the caller may pass the stored message, redacted at rest or not), keeps only the page's path, runs the `Triager` and returns the guarded decision. It writes nothing. It does not catch: a provider error and `Tracker\Exceptions\TrackerRateLimitedException` (a search hit the rate limit) reach the job.
+  - **`failOpen(TriageReportData $data): ?TriageDecision`**: Group 6's job calls it after its last try (e.g. in the catch on `$this->attempts() >= $this->tries`, or in `failed()`). It gives `TriageDecision::untriaged($redactedMessage)` while `heckler.triage.fail_open` is on and null when off (the report should then go `failed`).
+  - static `pagePath(?string $page): ?string`.
+  - Events: `ReportTriagingActionEvent(?reference, type)`, `ReportTriagedActionEvent(?reference, outcome, ?duplicateOf, ?relatedTo, ?type, ?sentiment, ?priority, flag, triaged)`. No message, summary, reasoning or page.
+- **`Data\TriageReportData(message, type, ?page = null, ?reference = null)`** (Keystone Data; `rules()`). `reference` is only for the events. Build it with `new` in the job: `new TriageReportData($report->message, $report->type, $report->page, $report->reference)`.
+- **`Data\TriageDecision`** (`final readonly`, plain strings): `outcome` (`new|duplicate`), `?duplicateOf`, `?relatedTo`, `?type`, `?sentiment` (`negative|neutral|positive`), `?priority` (`low|normal|high|urgent`), `flag` (`none|spam|abuse`), `summary`, `reasoning`, `triaged` (false for `untriaged()`). The constructor refuses values outside the lists and keys that contradict the outcome (`InvalidArgumentException`).
+  - `fromAgent(array $output, list<string> $candidateKeys, list<string> $types, string $reporterType, string $redactedMessage)`: the AC 42 guard.
+  - `untriaged(string $fallbackSummary)`: `new`, flag `none`, no classification (type, sentiment, priority null), empty reasoning, summary `Str::limit(Str::squish($text), 100)`.
+  - `asNew()`, `isDuplicate()`, `isFlagged()`, `toArray()` (keys `outcome, duplicate_of, related_to, type, sentiment, priority, flag, summary, reasoning, triaged`), `fromArray(array)` (the inverse; missing keys take defaults). Constants `OUTCOMES`, `SENTIMENTS`, `PRIORITIES`, `FLAGS`, `NO_FLAG`, `DEFAULT_PRIORITY`, `SUMMARY_MAX_LENGTH` (120), `REASONING_MAX_LENGTH` (1000).
+  - **Group 6 maps** to the Report enums: `Sentiment::tryFrom($d->sentiment)`, `Priority::tryFrom(...)`, `$d->flag === TriageDecision::NO_FLAG ? null : Flag::from($d->flag)`, `TriageOutcome::from($d->outcome)`. The `decision` column can hold `['outcome' => …, 'duplicate_of' => …, 'related_to' => …, 'by' => 'triage']`; FileReportJob rebuilds with `TriageDecision::fromArray([...$row->decision, 'type' => …, …])`.
+- `Agents\HecklerTriageAgent` (`NAME = 'heckler-triage'`, `#[LockedTools]`, `HasStructuredOutput`): constructor `(SearchOpenIssuesTool $search)`, `defaultInstructions()`, `defaultTools()` (exactly `[$search]`), `search()`, `schema()`, `maxSteps()`, `maxTokens()`, `timeout()` (from `heckler.triage.*`, defaults 6/1024/30), static `types(): array<string, string>` (key → label from `heckler.types`). Registered with Cortex from `TriageServiceProvider::register()` (`afterResolving(AgentRegistry)`) while `heckler.cortex.enabled` and the name is free.
+- `Tools\SearchOpenIssuesTool` (`NAME = 'search-open-issues'`, bound with `bind`): `handle()` → `{"issues":[{key, summary, state, created}]}` (summary squished, cut to 200, fenced `<issue_summary>…</issue_summary>`; `created` ISO 8601 or null), `candidateKeys(): list<string>`, `rateLimit(): ?TrackerRateLimitedException`.
+- `Contracts\Triager::triage(string $redactedMessage, string $type, ?string $pagePath): TriageDecision`, bound to `Services\AgentTriager` (static `prompt()` builds the fenced user prompt). `Support\Fence::wrap($tag, $text)`, `neutralise($tag, $text)`, `REPORT`, `ISSUE_SUMMARY`.
+- **Fakes.** `Heckler::fakeTriage(array $decisions = []): Testing\FakeTriager`, entries `TriageDecision | array (fromArray) | Throwable (thrown)`; once the script runs out each report is `untriaged()`. Recordings `triaged()` (`{message, type, page}`, the message redacted); `assertTriaged(?Closure(string $message, string $type, ?string $page): bool)`, `assertTriagedTimes(int)`, `assertNothingTriaged()`. To exercise the agent and the guard, `HecklerTriageAgent::fake([...])` (laravel/ai's fake: arrays are structured answers, `Laravel\Ai\Responses\Data\ToolCall` entries run the search tool, a closure that throws is a provider error).
+
+### Decisions (decided during build, pending owner review)
+
+1. **The action redacts.** `TriageReportAction` runs the `Redactor` on the message itself (criterion 70/41), so no caller can forget; redacting text already redacted at rest is harmless. The fallback summaries (`fromAgent`, `failOpen`) use the redacted text.
+2. **Triage-side values are strings checked against fixed lists** in `TriageDecision` (not enums of its own), because Triage may not import Report's enums; Group 6 maps them. `flag` keeps `none` as a value (the schema's enum); the row stores null for it.
+3. **`untriaged()` carries no classification** (type, sentiment and priority null) and `triaged = false`, so Group 6 can tell a fail-open decision from a real one (and skip `suggested_type`).
+4. **Fail-open lives on the action** as `failOpen(TriageReportData): ?TriageDecision`, which reads `triage.fail_open`; the job decides when its last try is.
+5. **A `Triager` contract** (`AgentTriager`, `FakeTriager`) is the seam `fakeTriage()` swaps, mirroring `fakeTracker()`. Scripted decisions skip the guard.
+6. **Tracker errors inside the search.** laravel/ai turns a tool's exception into a failed tool result the model reads, so an exception thrown by the tool never reaches the job. The tool therefore catches `TrackerException`, tells the model "decide without it", and keeps the first `TrackerRateLimitedException`, which `AgentTriager` rethrows after the run so the job can `release()`. Other tracker failures (request failed, not configured) let triage finish without candidates (any duplicate becomes `new`). This replaces Group 1's note that the rate-limit exception "travels through the search tool".
+7. **Limits from config by method, not attribute.** `#[MaxSteps(heckler.triage.max_steps)]` cannot read config, so the agent implements `maxSteps()`, `maxTokens()` and `timeout()`, which laravel/ai 1.6 reads (`TextGenerationOptions::forAgent()`, `Promptable::getTimeout()`). `AgentTriager` also passes `timeout:`, `provider:` and `model:` to `prompt()` explicitly. A non-positive or non-numeric value falls back to the default.
+8. **The fence holds the type and page too.** All three reporter-supplied values (type, page path, message) sit inside `<feedback_report>…</feedback_report>`; the preamble names the tags without writing them, so the prompt has exactly one opening and one closing tag. A tag inside the text (`<`, optional `/`, spaces, any case) becomes `[feedback_report` / `[/feedback_report`. Issue summaries from the search are fenced the same way as `<issue_summary>`.
+9. **A published Cortex override is used verbatim**: the type list is not appended to it (the schema's `type` enum still lists the keys).
+10. **Candidate keys are compared without case or surrounding spaces**, and the decision keeps the key as the search returned it.
+11. **The summary limit is "at most 120"** characters (and reasoning 1000), as the schema's `maxLength`; clamping cuts without an ellipsis. The empty-summary fallback is `Str::limit(Str::squish($message), 100)` (with its `...`), as AC 42 writes it.
+12. **Event names** `ReportTriagingActionEvent` / `ReportTriagedActionEvent` live in `Triage/Events` (the action is `TriageReportAction`, entity Report); `reference` is nullable because the action may run without one.
+
+### Deviations
+
+- `data/value-objects` (`public private(set)` in `Data/`): `TriageDecision` is `final readonly` with immutable `asNew()`, as the spec's Design section and the other domains' values (Groups 2 and 3).
+- `actions/actions-events` ("the starting event carries the input"): `ReportTriagingActionEvent` carries the reference and type, not the `TriageReportData`, because AC 25 forbids the message and page on events.
+
+### Left undone / notes for later groups
+
+- Nothing in the group is left undone. No model or tracker is called: the agent runs on `HecklerTriageAgent::fake()`, the tracker on `fakeTracker()`.
+- Group 6: TriageReportJob catches `TrackerRateLimitedException` → `release($e->retryAfterSeconds)`; any other `Throwable` → rethrow until the last try, then `failOpen()` (null → `failed`). Record `suggested_type` from `$decision->type` (null when untriaged), and map flags/priorities as above. A flagged decision parks at `flagged` (AC 43).
+- Group 8: Keen's `AuditHooks` have nothing to redact on the triage events.

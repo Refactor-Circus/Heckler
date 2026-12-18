@@ -43,9 +43,9 @@ depends on: 2
 files: src/Domains/Triage/**, src/Heckler.php (fakeTriage), tests/Feature/Triage/*
 criteria: 37, 38, 39, 40, 41, 42, 43, 44, 45
 
-- [ ] 5.1 Write tests: agent locked to exactly one tool, Cortex rejects a toolset override, registration in AgentRegistry and not with cortex off, the code prompt (product description, untrusted-data paragraph, types), a published prompt override is served, fencing and fence-tag neutralising, redacted message and no identity in the prompt, the output guard dataset (unknown enums, invented key, over-long summary, empty summary fallback), asNew/untriaged, search tool records candidate keys and fences summaries, timeout and max tokens passed, fakes
-- [ ] 5.2 Implement HecklerTriageAgent, SearchOpenIssuesTool (bind), TriageDecision, TriageReportAction (input: redacted text, type, page path), `Heckler::fakeTriage()`
-- [ ] 5.3 Run composer test:unit; all green
+- [x] 5.1 Write tests: agent locked to exactly one tool, Cortex rejects a toolset override, registration in AgentRegistry and not with cortex off, the code prompt (product description, untrusted-data paragraph, types), a published prompt override is served, fencing and fence-tag neutralising, redacted message and no identity in the prompt, the output guard dataset (unknown enums, invented key, over-long summary, empty summary fallback), asNew/untriaged, search tool records candidate keys and fences summaries, timeout and max tokens passed, fakes
+- [x] 5.2 Implement HecklerTriageAgent, SearchOpenIssuesTool (bind), TriageDecision, TriageReportAction (input: redacted text, type, page path), `Heckler::fakeTriage()`
+- [x] 5.3 Run composer test:unit; all green
 
 ## Group 6: Pipeline and filing
 depends on: 4, 5

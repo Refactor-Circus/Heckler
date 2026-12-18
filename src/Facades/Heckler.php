@@ -10,7 +10,10 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Facade;
 use RefactorCircus\Heckler\Domains\Tracker\Enums\TrackerCapability;
 use RefactorCircus\Heckler\Domains\Tracker\Testing\FakeTracker;
+use RefactorCircus\Heckler\Domains\Triage\Data\TriageDecision;
+use RefactorCircus\Heckler\Domains\Triage\Testing\FakeTriager;
 use RefactorCircus\Heckler\Support\Organization;
+use Throwable;
 use UnitEnum;
 
 /**
@@ -31,6 +34,7 @@ use UnitEnum;
  * @method static bool notifiedByHost(Model $report, UnitEnum $from, UnitEnum $to)
  * @method static \RefactorCircus\Heckler\Heckler extendTracker(string $name, Closure $creator)
  * @method static FakeTracker fakeTracker(array<int, TrackerCapability> $capabilities = [], string $name = 'fake')
+ * @method static FakeTriager fakeTriage(array<array-key, TriageDecision|array<array-key, mixed>|Throwable> $decisions = [])
  *
  * @see \RefactorCircus\Heckler\Heckler
  */

@@ -13,8 +13,12 @@ use RefactorCircus\Heckler\Domains\Tracker\Contracts\Tracker;
 use RefactorCircus\Heckler\Domains\Tracker\Enums\TrackerCapability;
 use RefactorCircus\Heckler\Domains\Tracker\Services\TrackerManager;
 use RefactorCircus\Heckler\Domains\Tracker\Testing\FakeTracker;
+use RefactorCircus\Heckler\Domains\Triage\Contracts\Triager;
+use RefactorCircus\Heckler\Domains\Triage\Data\TriageDecision;
+use RefactorCircus\Heckler\Domains\Triage\Testing\FakeTriager;
 use RefactorCircus\Heckler\Support\Organization;
 use RefactorCircus\Keystone\Packages\PackageRegistry;
+use Throwable;
 use UnitEnum;
 
 /**
@@ -305,6 +309,24 @@ class Heckler
         $fake = new FakeTracker($capabilities, $name);
 
         app(TrackerManager::class)->swap($fake);
+
+        return $fake;
+    }
+
+    /**
+     * Answer every triage with scripted decisions, for tests, and return
+     * the fake. No model is called. Each entry is a `TriageDecision`, an
+     * array as `TriageDecision::fromArray()` reads it, or a `Throwable` to
+     * throw; once they run out, reports are untriaged. To test the agent
+     * and its output guard instead, use `HecklerTriageAgent::fake()`.
+     *
+     * @param  array<array-key, TriageDecision|array<array-key, mixed>|Throwable>  $decisions
+     */
+    public function fakeTriage(array $decisions = []): FakeTriager
+    {
+        $fake = new FakeTriager($decisions);
+
+        app()->instance(Triager::class, $fake);
 
         return $fake;
     }
