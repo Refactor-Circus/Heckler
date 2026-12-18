@@ -99,4 +99,4 @@ criteria: 90, 91
 
 - [x] 11.1 Write DocsTest: README names every config section, MCP tool, ability, hook and console command
 - [x] 11.2 Write README, CHANGELOG and the Boost skill
-- [ ] 11.3 Run composer test; all green
+- [x] 11.3 Run composer test; all green

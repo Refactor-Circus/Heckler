@@ -370,6 +370,8 @@ Heckler ships an Atrium module, JavaScript only: Atrium finds the built `dist/at
 - a **report** screen: for the owner, their text, status, note and the consent toggle; for admins, the triage record, the issue link, approve with overrides, retry, dismiss and the public note;
 - the **`heckler.send`** widget, offered for you to place: type, message, the consent checkbox and, when attachments are on, a screenshot picker.
 
+The widget and screens label types from `atrium.integrations.heckler.types` (default: the five shipped types), because Atrium's `$config` expressions cannot read the nested `heckler.types` map. A host that adds or relabels a type in `heckler.types` lists it there too. Status is shown as text, never colour alone; there is no shell-wide "Send feedback" action, because Atrium modules cannot declare one, so place the widget in the same spot on every dashboard (WCAG 3.2.6).
+
 The sources are in `atrium/`. After changing them or the client: `cd atrium && pnpm install && pnpm typecheck && pnpm test && pnpm build`, and commit `dist/atrium/`.
 
 ## Permissions
