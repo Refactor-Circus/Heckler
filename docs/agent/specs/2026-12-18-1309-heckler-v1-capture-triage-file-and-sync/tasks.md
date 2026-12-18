@@ -34,9 +34,9 @@ depends on: 3
 files: database/migrations/*_create_heckler_tables.php, database/factories/ReportModelFactory.php, src/Domains/Report/{Models,Enums,Data,Support,Actions,Events,Policies}/**, tests/Feature/Report/{ReportModelTest,StatusTest,SubmitReportTest,ApproveReportTest,DismissReportTest,RetryReportTest,ConsentTest,PruneTest}.php
 criteria: 5, 6, 7, 9, 10 (model pruning), 11, 12, 13, 14, 18, 22, 23, 24, 32, 71
 
-- [ ] 4.1 Write tests: transitions and public-status derivation (datasets), submit (row, reference, idempotency key, trimming, type default, consent time, context capture with page query stripped, no IP, attachments through StoreAttachmentsAction), guards (per-user, per-org, repeat, links) as ValidationException, approve overrides and status guard, dismiss (filed refused), retry (statuses, stale), consent owner-only, overdue, prune (0, null, 180; attachments go too), factory states
-- [ ] 4.2 Implement the migration (both tables), ReportModel (+ lifecycle events, casts, MassPrunable, attachments relation), enums, ReportStatus::canTransitionTo, PublicStatusResolver, ReportContext, SubmitReportData, ApproveReportData, the actions with event pairs, ReportPolicy, factory
-- [ ] 4.3 Run composer test:unit; all green
+- [x] 4.1 Write tests: transitions and public-status derivation (datasets), submit (row, reference, idempotency key, trimming, type default, consent time, context capture with page query stripped, no IP, attachments through StoreAttachmentsAction), guards (per-user, per-org, repeat, links) as ValidationException, approve overrides and status guard, dismiss (filed refused), retry (statuses, stale), consent owner-only, overdue, prune (0, null, 180; attachments go too), factory states
+- [x] 4.2 Implement the migration (both tables), ReportModel (+ lifecycle events, casts, MassPrunable, attachments relation), enums, ReportStatus::canTransitionTo, PublicStatusResolver, ReportContext, SubmitReportData, ApproveReportData, the actions with event pairs, ReportPolicy, factory
+- [x] 4.3 Run composer test:unit; all green
 
 ## Group 5: Triage domain
 depends on: 2

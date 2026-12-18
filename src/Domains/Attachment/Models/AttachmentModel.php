@@ -10,11 +10,13 @@ use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\MassPrunable;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Events\ModelsPruned;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
 use RefactorCircus\Heckler\Database\Factories\AttachmentModelFactory;
 use RefactorCircus\Heckler\Domains\Attachment\Enums\ScanStatus;
+use RefactorCircus\Heckler\Domains\Report\Models\ReportModel;
 use RefactorCircus\Heckler\Support\Tables;
 use RefactorCircus\Keystone\Models\Concerns\DispatchesModelEvents;
 
@@ -38,6 +40,7 @@ use RefactorCircus\Keystone\Models\Concerns\DispatchesModelEvents;
  * @property string|null $tracker_attachment_id
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
+ * @property-read ReportModel|null $report
  */
 final class AttachmentModel extends Model
 {
@@ -82,6 +85,16 @@ final class AttachmentModel extends Model
             'scan_status' => ScanStatus::class,
             'scanned_at' => 'datetime',
         ];
+    }
+
+    /**
+     * The report the file was sent with.
+     *
+     * @return BelongsTo<ReportModel, $this>
+     */
+    public function report(): BelongsTo
+    {
+        return $this->belongsTo(ReportModel::class, 'report_id');
     }
 
     public function isImage(): bool

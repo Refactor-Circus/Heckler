@@ -8,14 +8,14 @@ use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
 use RefactorCircus\Heckler\Domains\Attachment\Enums\ScanStatus;
 use RefactorCircus\Heckler\Domains\Attachment\Models\AttachmentModel;
-use RefactorCircus\Heckler\Support\Authorization\HecklerAbilities;
-use RefactorCircus\Keystone\Policies\Policy;
+use RefactorCircus\Heckler\Support\Policies\Policy;
 
 /**
- * Who may download an attachment. An infected file is never served to
- * anyone. Holders of `view_any` read every other file; a pending or
- * unscanned one only they may read. Files are stored through the report
- * they belong to, so there is no `create` here.
+ * Who may download an attachment (criterion 31). An infected file is never
+ * served to anyone. Holders of `view_any` read every other file; the
+ * report's sender reads their own file once its scan came back clean, so a
+ * pending, unscanned or errored file is for `view_any` holders only. Files
+ * are stored through the report they belong to, so there is no `create`.
  */
 class AttachmentPolicy extends Policy
 {
@@ -26,16 +26,16 @@ class AttachmentPolicy extends Policy
 
     public function view(Model $user, AttachmentModel $attachment): bool
     {
-        return $attachment->scan_status !== ScanStatus::Infected && $this->holds($user, 'view_any');
-    }
+        if ($attachment->scan_status === ScanStatus::Infected) {
+            return false;
+        }
 
-    /**
-     * Whether the user holds the ability configured under
-     * `heckler.abilities.{key}`. A user model that is not `Authenticatable`
-     * holds none.
-     */
-    protected function holds(Model $user, string $key): bool
-    {
-        return $user instanceof Authenticatable && $this->allowsAbility($user, HecklerAbilities::name($key));
+        if ($this->holds($user, 'view_any')) {
+            return true;
+        }
+
+        return $attachment->scan_status === ScanStatus::Clean
+            && $user instanceof Authenticatable
+            && $attachment->report?->isOwnedBy($user) === true;
     }
 }

@@ -186,3 +186,83 @@ Namespace prefix `RefactorCircus\Heckler\Domains\Attachment\`.
 - Group 4: add the reports table to the migration file above; give `ReportModel::attachments()`; merge `AttachmentRules::forUpload()` into `SubmitReportData::rules()`; call `AttachmentModel::purge()` from report pruning; consider the policy owner path (decision 1).
 - Group 6: AC 20 (wait for scans, forward only forwardable, flag on infected) reads `scan_status`; upload with `$attachment->contents()` / `Storage::disk($a->disk)->readStream($a->path)` and record `tracker_attachment_id`.
 - Group 8: the download route (AC 31) serves `mime` with `nosniff`/`no-store`, and must refuse `infected` (the policy already does) and `pending`/`unscanned` to non-`view_any` users.
+
+## Group 4: Report model and actions
+
+Status: done. `composer test` green (PHPStan 0 errors, Pint passed, type coverage 100.0%, Pest 555 passed / 1279 assertions; 257 of them in `tests/Feature/Report`).
+
+### Files added or changed
+
+- `database/migrations/2026_12_18_000000_create_heckler_tables.php`: the reports table (AC 5 columns and indexes, plus `message_hash` and `decision`, below), created before attachments and dropped after them.
+- `database/factories/ReportModelFactory.php`
+- `src/Domains/Report/Enums/{ReportStatus, PublicStatus, TriageOutcome, Sentiment, Priority, Flag}.php`
+- `src/Domains/Report/Models/ReportModel.php`
+- `src/Domains/Report/Events/Report{Retrieved,Creating,Created,Updating,Updated,Saving,Saved,Deleting,Deleted,Replicating}Event.php` (lifecycle) and `Report{Submitting,Submitted,Approving,Approved,Dismissing,Dismissed,Retrying,Retried,ConsentUpdating,ConsentUpdated}ActionEvent.php`
+- `src/Domains/Report/Data/{SubmitReportData, ApproveReportData, UpdateContactConsentData}.php`
+- `src/Domains/Report/Support/{PublicStatusResolver, ReportContext, Pipeline, PublicNote}.php`
+- `src/Domains/Report/Actions/{SubmitReportAction, ApproveReportAction, DismissReportAction, RetryReportAction, UpdateContactConsentAction}.php`
+- `src/Domains/Report/Policies/ReportPolicy.php`
+- Outside the group's list: `src/Domains/Report/Exceptions/InvalidStatusTransitionException.php` (new); `src/Support/Policies/Policy.php` (new shared base, the Tarmac pattern: `holds()` honours `authorization.enabled`); `src/Domains/Attachment/Policies/AttachmentPolicy.php` (now extends it, owner path added); `src/Domains/Attachment/Models/AttachmentModel.php` (`report()` belongsTo); `config/heckler.php` (`policies` gets `ReportModel::class => ReportPolicy::class`); `tests/Pest.php` (the five report actions in `$internal` of `parityGaps()` with a `TODO Group 8`, new helper `fakePipeline()`).
+- Tests: `tests/Feature/Report/{StatusTest, ReportModelTest, SubmitReportTest, ApproveReportTest, DismissReportTest, RetryReportTest, ConsentTest, PruneTest}.php`
+
+### Public APIs for later groups
+
+Namespace prefix `RefactorCircus\Heckler\Domains\Report\`.
+
+- `Enums\ReportStatus`: `transitions(): list<self>`, **`canTransitionTo(self): bool` (the single source, AC 6)**, `isTerminal()`, `isFiled()` (filed, resolved), `isInFlight()` (triaging, filing), static `awaitingAction()` (the SLA statuses), `resting()` (dismissed, resolved, filed), `approvable()`, `values(list<self>): list<string>`. `PublicStatus` (`received|under_review|planned|in_progress|completed|closed`), `TriageOutcome` (`new|duplicate`), `Sentiment`, `Priority` (`low|normal|high|urgent`), `Flag` (`spam|abuse`; "none" is null on the row). Group 5: Triage may not import these (ArchTest), so `TriageDecision` carries plain strings or its own enums and Group 6 maps them.
+- `Models\ReportModel` (ulid, lowercase like attachments; casts per AC 5 incl. Tracker's `IssueStateCategory`/`IssueResolution`; route key `reference`):
+  - **Every `update()`/`save()` that changes `status` is checked against `canTransitionTo()`** (an `updating` hook throws `Exceptions\InvalidStatusTransitionException`, a 500 `HecklerException`). Creating a row may use any status (factories).
+  - **`public_status` is derived on every save** by `PublicStatusResolver`, whatever is written to it. Group 7: change `issue_state`/`status` and save; compare `getOriginal('public_status')` to detect a change for `ReportPublicStatusChangedActionEvent`.
+  - **`claim(ReportStatus|list<ReportStatus> $from, ReportStatus $to, array $attributes = [], bool $countAttempt = false): bool`**: one conditional `UPDATE … WHERE id = ? AND status IN (from)`, setting `status`, the derived `public_status` (computed from the model with `$attributes` applied) and `$attributes` (raw values; enums and arrays, stored as JSON, allowed), incrementing `attempts` when asked. True on 1 row (the model is refreshed), false when the report moved on. Throws `InvalidStatusTransitionException` if any `$from` cannot move to `$to`. Group 6: TriageReportJob `claim([Received, Deferred, Failed], Triaging, countAttempt: true)`; FileReportJob's own claim per AC 19 (note `filing → filing` is not a transition in AC 6, so claim from the pre-filing statuses or increment attempts with a plain conditional update and no status change).
+  - `attachments()` hasMany; `AttachmentModel::report()` belongsTo.
+  - static `newReference()` (`reference_prefix` limited to 14 chars + uppercase ULID), `hashMessage(string)` (sha256 of lower-cased, squished text), `morphOf(Authenticatable): array{type, id}` (morph class + key, or class + auth identifier for non-Eloquent users), `isOwnedBy(?Authenticatable)`.
+  - Scopes: `ownedBy(Authenticatable)`, `whereOverdue(bool $overdue = true)`, `olderThanHours(int)`. Accessors `age_hours` (whole hours since `submitted_at`) and `overdue` (status in `awaitingAction()` and `submitted_at` older than `sla.review_hours`). Group 8: AC 27 filters `overdue` and `older_than_hours` map to these.
+  - `prunable()` / `pruneAll()` per AC 10; attachments go through `AttachmentModel::purge()`.
+- `Support\PublicStatusResolver` (resolve from the container): `forReport(ReportModel, ?ReportStatus $status = null)`, `resolve(ReportStatus, bool $triaged, bool $hasIssue, ?IssueStateCategory, ?PublicStatus $current)`, `forIssueState(IssueStateCategory)`; `DEFAULT_MAP`.
+- `Support\ReportContext::capture(SubmitReportData, Authenticatable): ReportContext` (readonly `surface`, `server`, `page`, `userAgent`, `organization`), static `page(?string, bool $stripQuery = true)`.
+- **`Support\Pipeline`** (the seam for Group 6): `dispatchTriage(ReportModel): void`, `dispatchFiling(ReportModel): void`, no-ops today, resolved by constructor injection. **Group 6: fill both in with `TriageReportJob::dispatch($report->id)->afterCommit()` / `FileReportJob::…`** (the actions call it after their transaction). Tests bind a recording double with `fakePipeline()` (`->triage`, `->filing` list references).
+- `Support\PublicNote::prepare(?string): ?string` (trim, null when blank, redacted while `redaction.at_rest`), `MAX_LENGTH = 500`.
+- Data:
+  - `SubmitReportData(message, ?type, contactConsent = false, ?page, ?array metadata, ?array attachments, ?server)` with `rules()` per AC 13 (message trimmed length via a closure rule, metadata keys `METADATA_KEY`, at most `MAX_METADATA_KEYS`, values `metadata.*` string ≤200) merged with `AttachmentRules::forUpload()`. **`server` has no rule**, so client input never fills it; Group 8's MCP request builds with `SubmitReportData::fromValidated([...$this->validated(), 'server' => $serverName])`.
+  - `ApproveReportData(?type, ?summary, ?Priority priority, ?TriageOutcome decision, ?duplicateOf, ?publicNote)`; `duplicate_of` required with `decision=duplicate` and prohibited otherwise.
+  - `UpdateContactConsentData(bool contactConsent)` (required boolean).
+- Actions (`app(X::class)->execute(...)`):
+  - `SubmitReportAction::execute(SubmitReportData, Authenticatable): ReportModel`. Guards in order: links, repeat, per-user rate, per-organization rate (all `ValidationException` on `message`); limiter keys `heckler:submit:{user|organization}:{sha256 of morph}`, hit only after the report is stored. The report insert and `StoreAttachmentsAction` run in one `Tables::db()->transaction()`; a refused attachment rolls the report back, and files of a rolled-back transaction are deleted. It does not consult the `feedback`/`submit` switches (the request, the tool's `shouldRegister()` do, per the Design notes).
+  - `ApproveReportAction::execute(ReportModel, ApproveReportData, Authenticatable $reviewer): ReportModel` → `filing`, `Pipeline::dispatchFiling()`.
+  - `DismissReportAction::execute(ReportModel, ?string $reason = null, ?string $publicNote = null): ReportModel`.
+  - `RetryReportAction::execute(ReportModel): ReportModel`; constants `TRIAGE`, `FILING`.
+  - `UpdateContactConsentAction::execute(ReportModel, UpdateContactConsentData, Authenticatable): ReportModel`.
+  - All guards are `ValidationException` keyed `report` (status, filing not allowed, lost race, not the owner), `message` (abuse guards), `reason`/`public_note` (lengths).
+- Events (AC 25: ids, reference, enums and flags only; never message, metadata, page, public note or reporter): `ReportSubmittingActionEvent(type, contactConsent, attachmentCount)`, `ReportSubmittedActionEvent(reportId, reference)` (Group 6's `StartReportPipeline` listens here), `ReportApprovingActionEvent(reportId, reference, ?decision)`, `ReportApprovedActionEvent(reportId, reference)`, `ReportDismissingActionEvent(reportId, reference, ?reason)`, `ReportDismissedActionEvent(reportId, reference, PublicStatus from, PublicStatus to, bool hasPublicNote)` (Group 9's notifier reads the note from the row), `ReportRetryingActionEvent(reportId, reference)`, `ReportRetriedActionEvent(reportId, reference, stage)`, `ReportConsentUpdatingActionEvent` / `ReportConsentUpdatedActionEvent(reportId, reference, contactConsent)`.
+- `Policies\ReportPolicy`: `viewAny` (view_any), `view` (owner or view_any), `create` (submit), `updateConsent` (owner only, always), `approve`/`retry`/`dismiss` (manage). `AttachmentPolicy::view`: never infected; view_any reads the rest; the report's owner reads a `clean` file only. `Support\Policies\Policy::holds()` passes every signed-in user while `heckler.authorization.enabled` is off.
+
+### Decisions (decided during build, pending owner review)
+
+1. **`message_hash` column** (`char(64)`, index `[user_type, user_id, message_hash]`) for the repeat guard, rather than hashing the user's recent rows on every submit. It holds the normalised SHA-256 (lower case, whitespace squished) of the message as sent, before any at-rest redaction.
+2. **`decision` json column** holds the decision filing acts on: `{outcome: new|duplicate, duplicate_of: ?string, related_to: ?string, by: triage|review}`. Triage (Group 6) writes it with `by: triage`; approval rewrites it with `by: review`. `outcome`/`related_key`/`issue_key` stay the *result* of filing. FileReportJob rebuilds `TriageDecision` from `decision` plus the `type`, `sentiment`, `priority`, `flag`, `summary` and `reasoning` columns. A reviewer's `new` keeps triage's `related_to`; a reviewer's `duplicate` clears it.
+3. **Reviewer overrides write the columns**: `type` (the reporter's original is overwritten on approval only; `suggested_type` keeps triage's view), `summary`, `priority`, `public_note`.
+4. **Approve also refuses the `null` tracker** (`app(Tracker::class)->name() === 'null'`), keyed `report`, beside `filing.enabled` and the `filing` switch: there is nothing to file into.
+5. **The dismiss reason is not stored on the row**; it travels on `ReportDismissingActionEvent` for the audit log. The public note is stored (redacted at rest when on) and never carried on events.
+6. **Retry routing.** Never triaged (`triaged_at` null) → triage; a stale `triaging` report is released to `received` first so `TriageReportJob` can claim it; `deferred`/`failed` stay put for the triage job to claim. Triaged → filing; `deferred`/`failed` move to `filing` first (as an approval does) and clear `last_error`; a stale `filing` report is dispatched again as it is. Stale means `updated_at` older than `pipeline.stale_after_minutes`.
+7. **Public status derivation details**: `triaging` counts as `under_review` only when the report was triaged before (a retry); `deferred`/`failed` likewise; `filing` is `under_review`. A filed report whose issue state is unknown (the issue was lost) keeps its previous public status. A config map entry that is missing or not a `PublicStatus` falls back to the default for that entry.
+8. **`public_status` is derived by the model on every save** and by `claim()`, so no caller types it in (AC 7).
+9. **`redactions` is counted on every submit**, whether or not `redaction.at_rest` replaces the text, so the inbox shows that a report holds something sensitive.
+10. **Pruning**: `retention.days = 0` prunes the resting reports at once and nothing else (the "twice that" rule is skipped, or every report would go). Ages are measured from `created_at`. As in Group 3, `MassPrunable` never calls `pruning()`, so `pruneAll()` deletes each chunk's attachments through `AttachmentModel::purge()` and then the rows.
+11. **SLA age** is measured from `submitted_at`, not from when the report entered its current status.
+12. **Consent** is an action guard too: a non-owner gets a `ValidationException` keyed `report`, whatever their abilities. `contact_consent_at` records every change (give or withdraw). `UpdateContactConsentData` added (not in the task list) so the action takes Data.
+13. **Rate-limit keys hash the morph** (`sha256`), so no reporter identity sits in cache keys; a refused submit does not count against the rate.
+14. **`Support\Policies\Policy` base** (Tarmac's pattern) is shared by both policies; with authorization off every signed-in user holds every ability, so non-infected attachments are served to anyone signed in.
+15. **`server` context** comes from the MCP request through `SubmitReportData::$server` (no validation rule, so clients cannot set it); laravel/mcp binds no server name in the container.
+
+### Deviations
+
+- `models/lifecycle-events` / AC 10 wording ("through the model's `pruning()` hook"): mass pruning cannot call `pruning()`; `pruneAll()` is overridden instead (same as Group 3's attachments).
+- `actions/actions-events` ("the starting event carries the input"): `ReportSubmittingActionEvent` carries the type, the consent flag and the attachment count, not the `SubmitReportData`, because AC 25 forbids the message, metadata, page and reporter on events. Finished events carry ids and the reference, not the model, for the same reason.
+- `actions/actions-events` (input is a Data object): `DismissReportAction` takes `?string $reason, ?string $publicNote` and `RetryReportAction` only the model, as AC 22/23 specify; lengths are guarded in the action.
+
+### Left undone / notes for later groups
+
+- Nothing in the group is left undone.
+- Group 6: fill `Support\Pipeline`; write `decision` and the classification in TriageReportJob; claim with `ReportModel::claim()`; FileReportAction records `outcome`, issue fields, `issue_comment_id` and `status = filed` in one update (or `claim(Filing, Filed, [...])`, which derives the public status).
+- Group 8: remove the five report actions from `$internal` in `tests/Pest.php`; the requests check the `feedback`/`submit` switches and `submissions.enabled` (the action does not); `ReportPolicy` abilities are `viewAny`, `view`, `create`, `updateConsent`, `approve`, `retry`, `dismiss`; the attachment route can authorise with `AttachmentPolicy::view` directly.
+- Group 9: forget/export should use `ReportModel::query()->ownedBy($user)` and `AttachmentModel::purge()`.

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 use RefactorCircus\Heckler\Domains\Attachment\Models\AttachmentModel;
 use RefactorCircus\Heckler\Domains\Attachment\Policies\AttachmentPolicy;
+use RefactorCircus\Heckler\Domains\Report\Models\ReportModel;
+use RefactorCircus\Heckler\Domains\Report\Policies\ReportPolicy;
 
 return [
 
@@ -753,6 +755,7 @@ return [
     ],
 
     'policies' => [
+        ReportModel::class => ReportPolicy::class,
         AttachmentModel::class => AttachmentPolicy::class,
     ],
 

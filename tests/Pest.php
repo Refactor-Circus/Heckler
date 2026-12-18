@@ -7,6 +7,8 @@ use Illuminate\Foundation\Auth\User;
 use Illuminate\Support\Facades\Facade;
 use Laravel\Mcp\Server\Testing\TestResponse;
 use Laravel\Mcp\Server\Tool;
+use RefactorCircus\Heckler\Domains\Report\Models\ReportModel;
+use RefactorCircus\Heckler\Domains\Report\Support\Pipeline;
 use RefactorCircus\Heckler\Mcp\HecklerServer;
 use RefactorCircus\Heckler\Support\Authorization\HecklerAbilities;
 use RefactorCircus\Heckler\Tests\TestCase;
@@ -125,6 +127,13 @@ function parityGaps(): array
         // Called by the report's submit, and by the queued scan job.
         'StoreAttachmentsAction' => ['http', 'mcp'],
         'ScanAttachmentAction' => ['http', 'mcp'],
+        // TODO Group 8: the report actions get their requests and tools;
+        // remove these then.
+        'SubmitReportAction' => ['http', 'mcp'],
+        'ApproveReportAction' => ['http', 'mcp'],
+        'DismissReportAction' => ['http', 'mcp'],
+        'RetryReportAction' => ['http', 'mcp'],
+        'UpdateContactConsentAction' => ['http', 'mcp'],
     ];
 
     return Parity::gaps($root.'/Domains/*/Actions/*.php', [
@@ -165,4 +174,35 @@ function testImage(string $format = 'png', int $width = 4, int $height = 3): str
     };
 
     return (string) ob_get_clean();
+}
+
+/**
+ * Record what the actions hand to the pipeline instead of queueing it, and
+ * return the recording: `$pipeline->triage` and `$pipeline->filing` list
+ * the report references in the order they were handed over.
+ */
+function fakePipeline(): Pipeline
+{
+    $pipeline = new class extends Pipeline
+    {
+        /** @var list<string> */
+        public array $triage = [];
+
+        /** @var list<string> */
+        public array $filing = [];
+
+        public function dispatchTriage(ReportModel $report): void
+        {
+            $this->triage[] = $report->reference;
+        }
+
+        public function dispatchFiling(ReportModel $report): void
+        {
+            $this->filing[] = $report->reference;
+        }
+    };
+
+    app()->instance(Pipeline::class, $pipeline);
+
+    return $pipeline;
 }
