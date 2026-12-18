@@ -7,9 +7,9 @@ depends on: none
 files: composer.json, config/heckler.php, src/Heckler.php, src/Facades/Heckler.php, src/HecklerServiceProvider.php, src/Exceptions/*, src/Mcp/HecklerServer.php, src/Support/Tables.php, src/Support/Authorization/HecklerAbilities.php, src/Support/Redaction/*, src/Domains/DomainServiceProvider.php, src/Domains/{Report,Attachment,Triage,Tracker,Sync}/*ServiceProvider.php, tests/TestCase.php, tests/Pest.php, tests/ArchTest.php, tests/Feature/PackageTest.php, tests/Feature/ComposerTest.php, tests/Unit/PatternRedactorTest.php, testbench.yaml, workbench/app/Providers/WorkbenchServiceProvider.php, phpstan.neon.dist
 criteria: 1, 2, 3, 4, 70, 80, 81, 83 (abilities), 88 (gate, organization, facts, redact, scan, report-url, notify hooks)
 
-- [ ] 1.1 Write tests: ComposerTest (requirement list, no forbidden packages, suggest ext-gd, repositories, gate script, extra.atrium), PackageTest (Keystone registration, ConfigShape, abilities and member grants, bad `filing.mode`/`include_reporter` throw at boot, gate switches), PatternRedactorTest (every default pattern as a dataset, counts, host rule after defaults), ArchTest (domain boundaries, requirement list, no env() outside config, no class_exists on siblings, no literal tables)
-- [ ] 1.2 Implement the provider on Keystone `PackageServiceProvider`, the full banner-documented config, `Tables`, `HecklerAbilities`, `HecklerException` and `PseudonymKeyMissingException`, the `Heckler` class with its per-call hooks and the facade, `Redactor` + `PatternRedactor`, the domain providers, an empty `HecklerServer`
-- [ ] 1.3 Run composer test:unit; all green
+- [x] 1.1 Write tests: ComposerTest (requirement list, no forbidden packages, suggest ext-gd, repositories, gate script, extra.atrium), PackageTest (Keystone registration, ConfigShape, abilities and member grants, bad `filing.mode`/`include_reporter` throw at boot, gate switches), PatternRedactorTest (every default pattern as a dataset, counts, host rule after defaults), ArchTest (domain boundaries, requirement list, no env() outside config, no class_exists on siblings, no literal tables)
+- [x] 1.2 Implement the provider on Keystone `PackageServiceProvider`, the full banner-documented config, `Tables`, `HecklerAbilities`, `HecklerException` and `PseudonymKeyMissingException`, the `Heckler` class with its per-call hooks and the facade, `Redactor` + `PatternRedactor`, the domain providers, an empty `HecklerServer`
+- [x] 1.3 Run composer test:unit; all green
 
 ## Group 2: Tracker domain
 depends on: 1
