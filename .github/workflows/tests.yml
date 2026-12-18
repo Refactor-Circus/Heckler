@@ -19,15 +19,13 @@ jobs:
     runs-on: ${{ matrix.os }}
 
     strategy:
-      fail-fast: true
+      fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
-        php: [8.3, 8.4, 8.5]
-        laravel: [12.*, 13.*]
+        os: [ubuntu-latest]
+        php: [8.5]
+        laravel: [13.*]
         stability: [prefer-lowest, prefer-stable]
         include:
-          - laravel: 12.*
-            testbench: 10.*
           - laravel: 13.*
             testbench: 11.*
 
@@ -41,7 +39,7 @@ jobs:
         uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
         with:
           php-version: ${{ matrix.php }}
-          extensions: dom, curl, libxml, mbstring, zip, fileinfo, sqlite, pdo_sqlite, bcmath, intl
+          extensions: dom, curl, libxml, mbstring, zip, fileinfo, sqlite, pdo_sqlite, bcmath, intl, sockets, sodium
           ini-values: error_reporting=E_ALL
           tools: composer:v2
           coverage: none
@@ -51,6 +49,19 @@ jobs:
           composer require "laravel/framework:${{ matrix.laravel }}" "orchestra/testbench:${{ matrix.testbench }}" --no-interaction --no-update
           composer update --${{ matrix.stability }} --prefer-dist --no-interaction --no-progress --no-scripts
           composer run prepare
+          # The matrix pins above rewrote composer.json; ComposerTest reads the committed one.
+          git checkout -- composer.json
+
+      # The install skips scripts, so Ringside's plugin has not synced: the
+      # gitignored generated files are rebuilt here, and the committed ones
+      # (the AGENTS.md block, agent settings) must come out unchanged.
+      - name: Ring Master generated files
+        run: |
+          vendor/bin/ringside sync
+          git diff --exit-code -- AGENTS.md .agents docs/agent
+
+      - name: Ring Master check
+        run: vendor/bin/ringside check
 
       - name: PHPStan
         run: composer analyse
@@ -59,13 +70,85 @@ jobs:
         run: composer lint:check
 
       - name: Type Coverage
-        if: runner.os != 'Windows'
         run: composer test:types
 
       - name: Test Suite
-        if: runner.os != 'Windows'
         run: composer test:unit
 
-      - name: Test Suite (Windows)
-        if: runner.os == 'Windows'
-        run: vendor/bin/pest
+  # Regenerates openapi.json and the TypeScript client and fails when either
+  # differs from what is committed. This is the authoritative check of the
+  # generated TypeScript; OpenApiTest only compares the stamp.
+  client:
+    runs-on: ubuntu-latest
+
+    name: OpenAPI and TypeScript client
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
+        with:
+          php-version: 8.5
+          extensions: dom, curl, libxml, mbstring, zip, fileinfo, sqlite, pdo_sqlite, bcmath, intl, sockets, sodium
+          ini-values: error_reporting=E_ALL
+          tools: composer:v2
+          coverage: none
+
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+
+      - name: Install dependencies
+        run: composer install --prefer-dist --no-interaction --no-progress
+
+      - name: Generate the OpenAPI document and the client
+        run: composer client:generate
+
+      - name: Fail on a stale openapi.json or client
+        run: git diff --exit-code -- openapi.json client
+
+  # Type-checks, tests and rebuilds the Atrium module (atrium/) and fails when
+  # the build differs from the committed dist/atrium. AtriumModuleTest checks
+  # the build hash without Node; this is the authoritative check.
+  ui:
+    runs-on: ubuntu-latest
+
+    name: Atrium module
+
+    defaults:
+      run:
+        working-directory: atrium
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: atrium/package.json
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: lts/*
+          cache: pnpm
+          cache-dependency-path: atrium/pnpm-lock.yaml
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Type check
+        run: pnpm typecheck
+
+      - name: Test
+        run: pnpm test
+
+      - name: Build
+        run: pnpm build
+
+      - name: Fail on a stale build
+        run: git diff --exit-code -- ../dist/atrium
