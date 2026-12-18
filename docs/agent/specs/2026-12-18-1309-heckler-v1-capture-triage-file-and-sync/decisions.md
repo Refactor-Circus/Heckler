@@ -20,3 +20,16 @@ Status of every entry: **decided during build, pending owner review**. The produ
 - **Drivers.** v1 ships `jira` (Laravel HTTP client, ADF bodies) and `null`. The contract, capabilities and `MarkdownRenderer` are designed and tested for Linear and GitHub Issues (AC 46–52).
 - **Agnostic.** Industry practice (OWASP Top 10 for LLM Applications 2025, OWASP API Security 2023, GDPR, WCAG 2.2 AA, RFC 8058) is the bar; the legacy app is a requirements source only.
 - **Names.** The draft's `Feedback*` names become `Heckler*` (shape.md "Decisions"). Tool names and tracker-facing strings keep the word "feedback".
+
+## Decisions taken by the build groups
+
+Each group recorded the choices the spec left open in `build.md`, under "Decisions (decided during build, pending owner review)". They are part of this record and pending owner review like the table above. The ones with outward effect:
+
+- **MCP route `mcp/heckler`**, not `api/mcp/heckler`: Keystone's ConfigShape (AC 81) requires `mcp/{key}`, as every suite package has it. The JSON API stays at `api/heckler`.
+- **Schema additions** beyond AC 5: `message_hash` (repeat guard), `decision` json (the decision filing acts on, rewritten on approval), `notified_statuses` json (once-per-status notifications).
+- **Resource field name:** every caller gets `public_status`; `view-any` also gets the internal `status`.
+- **Filing claim:** `FileReportJob` claims by a conditional update on `attempts` and stays in `filing` across rate-limit releases; an infected attachment parks the report at `awaiting_review` (`last_error = attachment_infected`) because `flagged` is not reachable from `filing`.
+- **Scan wait** re-queues a delayed copy of the job (60 s) instead of `release()`, so waiting does not spend `pipeline.tries`.
+- **Rate limits inside triage:** laravel/ai turns tool exceptions into tool results, so the search tool keeps a rate limit and the triager rethrows it after the run.
+- **Export and forget** take the reporter morph (`ReporterData`), so a deleted account can still be exported or erased.
+- **Atrium type labels** come from `atrium.integrations.heckler.types` (Atrium `$config` cannot read nested maps); the inbox vs "My reports" view is chosen by probing `GET reports?all=1`.
