@@ -2,6 +2,9 @@
 
 declare(strict_types=1);
 
+use RefactorCircus\Heckler\Domains\Attachment\Models\AttachmentModel;
+use RefactorCircus\Heckler\Domains\Attachment\Policies\AttachmentPolicy;
+
 return [
 
     /*
@@ -749,6 +752,8 @@ return [
         'view_audit' => 'heckler.audit.view',
     ],
 
-    'policies' => [],
+    'policies' => [
+        AttachmentModel::class => AttachmentPolicy::class,
+    ],
 
 ];

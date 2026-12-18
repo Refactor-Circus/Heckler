@@ -127,3 +127,62 @@ Namespace prefix `RefactorCircus\Heckler\Domains\Tracker\`.
 - Nothing in the group is left undone. No live Jira call is made anywhere; everything runs on `Http::fake` with `preventStrayRequests()`.
 - Group 6: build bodies with `IssueBody` only; put customer text in `verbatim()` (the renderers never interpret it). Catch `TrackerRateLimitedException` for `release()`; `TrackerTargetViolationException` for a reviewer's out-of-target duplicate key.
 - Group 7: `ChannelRegistrar` resolves the configured driver at boot; `JiraTracker::supports()` and the webhook getters read no required config, so they do not throw on a host that has not finished configuring Jira.
+
+## Group 3: Attachment domain
+
+Status: done. `composer test` green (PHPStan 0 errors, Pint passed, type coverage 100%, Pest 298 passed / 769 assertions; 63 of them in `tests/Feature/Attachment`).
+
+### Files added or changed
+
+- `database/migrations/2026_12_18_000000_create_heckler_tables.php`: **the one Heckler migration (AC 9). It creates the attachments table only; Group 4 adds the reports table to this same file** (before the attachments table in `up()`, after it in `down()`). It uses `Tables::name()` and `getConnection(): Tables::connection()`. `database/migrations/.gitkeep` deleted.
+- `database/factories/AttachmentModelFactory.php` (states `clean()`, `infected()`; row only, writes no file).
+- `src/Domains/Attachment/Models/AttachmentModel.php`
+- `src/Domains/Attachment/Events/Attachment{Retrieved,Creating,Created,Updating,Updated,Saving,Saved,Deleting,Deleted,Replicating}Event.php` (lifecycle) and `{AttachmentsStoring,AttachmentsStored,AttachmentScanning,AttachmentScanned}ActionEvent.php`
+- `src/Domains/Attachment/Enums/ScanStatus.php`, `Values/ScanResult.php`, `Exceptions/ImageSupportMissingException.php`
+- `src/Domains/Attachment/Actions/{StoreAttachmentsAction, ScanAttachmentAction}.php`, `Jobs/ScanAttachmentJob.php`
+- `src/Domains/Attachment/Support/{MimeSniffer, ImageSanitiser, AttachmentName, AttachmentRules}.php`
+- `src/Domains/Attachment/Policies/AttachmentPolicy.php`
+- `src/Domains/Attachment/AttachmentServiceProvider.php` (boot GD check)
+- Outside the group's list: `config/heckler.php` (`policies` gets `AttachmentModel::class => AttachmentPolicy::class`, with `use` lines at the top); `tests/Pest.php` (`StoreAttachmentsAction` and `ScanAttachmentAction` in `$internal` of `parityGaps()`; new helper `testImage()`); `tests/Feature/PackageTest.php` (the connection test resets `heckler.database.connection` at its end, since the migration now rolls back on that connection).
+- Tests: `tests/Feature/Attachment/{StoreAttachmentsTest, ScanAttachmentTest, AttachmentModelTest, AttachmentBootTest}.php`
+
+### Public APIs for later groups
+
+Namespace prefix `RefactorCircus\Heckler\Domains\Attachment\`.
+
+- `Models\AttachmentModel` (ulid `id`, `HasUlids`, `MassPrunable`, `getConnectionName()` → `Tables::connection()`): columns per AC 8; casts `scan_status` → `ScanStatus`, `scanned_at` datetime, `size`/`width`/`height` int. New rows default to `pending`. `isImage()`, `contents(): ?string`, `prunable()` (older than `retention.attachment_days`; null keeps all, 0 prunes all), `pruneAll()` (files first, then rows, in chunks; fires `ModelsPruned`), **`AttachmentModel::purge(Builder $query, int $chunkSize = 1000): int`**, which deletes the files and the rows the query matches. Group 4 should call it from `ReportModel`'s pruning and Group 9 from forget, e.g. `AttachmentModel::purge(AttachmentModel::query()->whereIn('report_id', $ids))`. No `report()` relation yet: Group 4 adds `ReportModel::attachments()` (`hasMany(AttachmentModel::class, 'report_id')`) and may add the inverse `belongsTo` here.
+- `Actions\StoreAttachmentsAction::execute(string $reportId, list<UploadedFile> $files): Eloquent\Collection<int, AttachmentModel>`. It refuses with a `ValidationException` keyed `attachments` (attachments off, more than `max_files`) or `attachments.{i}` (unreadable, over `max_kilobytes`, sniffed type not allowed or not matching the extension, SVG/HTML, unreadable image, over `max_dimension`). It checks every file before writing any. It writes to `attachments.disk` at `heckler/attachments/{40 random}.{ext}` (private visibility), creates the rows in `Tables::db()->transaction()`, removes written files if the insert throws, and dispatches `ScanAttachmentJob` per file with `afterCommit()`. `FIELD = 'attachments'`. An empty list stores nothing. **Group 4:** call it inside the submit transaction. If the *outer* transaction rolls back after this action returned, its files stay on disk (no rows point at them), so validate the attachments before any other write in submit, or clean up in your catch.
+- `Actions\ScanAttachmentAction::execute(AttachmentModel): AttachmentModel`: no scanner gives `unscanned`; a `ScanResult` gives its status; a scanner that throws or returns anything else gives `error`. It sets `scanned_at`.
+- `Jobs\ScanAttachmentJob(string $attachmentId)`: on `pipeline.connection`/`pipeline.queue`, `tries` from `pipeline.tries`. It skips a missing or already settled attachment.
+- `Enums\ScanStatus` (`pending|clean|infected|unscanned|error`): `isSettled()`, `isForwardable(bool $requireCleanScan)` (true: clean only; false: clean, unscanned, error), `results()`. Group 6 (AC 20): wait while any is `Pending`, forward those `isForwardable(config('heckler.attachments.require_clean_scan'))`, and flag the report on `Infected` (the scan itself does not flag the report, because Attachment knows no report).
+- `Values\ScanResult` (`final readonly`, `status`): `ScanResult::clean()`, `infected()`, `error()`; a constructor with `pending`/`unscanned` throws `InvalidArgumentException`. Host scanner signature: `Heckler::scanAttachmentsUsing(fn (AttachmentModel $a): ScanResult => ...)`.
+- `Support\AttachmentRules::forUpload(string $field = 'attachments'): array<string, list<string>>`: off gives `['attachments' => ['prohibited']]`; on gives `nullable|array|max:{max_files}` plus `attachments.*` `file|max:{max_kilobytes}|extensions:{allowed}`. **Group 4's `SubmitReportData::rules()` merges this.** `AttachmentRules::integer($config, $key, $default)` reads a positive limit.
+- `Support\MimeSniffer`: `TYPES` (token → mime and extensions: `png`, `jpeg` (jpg/jpeg), `webp`, `pdf`, `txt`), `NEVER` (svg, html, xhtml, xml), `sniff()`, `accept($bytes, $ext, $allowed): ?string`, static `extensions($allowed)`.
+- `Support\ImageSanitiser(?bool $gdAvailable = null)`: `isSupported()`, `sanitise($bytes, $mime): ?string` (GD re-encode; JPEG quality 90, alpha kept for PNG/WebP).
+- `Support\AttachmentName::sanitise(string $name, string $extension): string` (base name, strips `\p{C}` and `<>:"|?*`, trims dots/spaces, max 120 keeping the extension, `attachment.{ext}` when nothing is left).
+- `Policies\AttachmentPolicy`: `viewAny` needs `view_any`; `view` needs `view_any` and refuses `infected` to everyone.
+- Events: `AttachmentsStoringActionEvent(string $reportId, int $count)`, `AttachmentsStoredActionEvent(string $reportId, list<string> $attachmentIds)`, `AttachmentScanningActionEvent(string $attachmentId, string $reportId)`, `AttachmentScannedActionEvent(string $attachmentId, string $reportId, ScanStatus $status)`. They hold ids only, never names (AC 25). Group 8's Keen hooks have nothing to redact on them.
+- Tests: `testImage(string $format = 'png', int $width = 4, int $height = 3): string` in `tests/Pest.php` (GD-drawn PNG/JPEG/WebP bytes) for upload tests: `UploadedFile::fake()->createWithContent('a.png', testImage())`.
+
+### Decisions (decided during build, pending owner review)
+
+1. **Owner access to attachments is left to Group 4/8.** `AttachmentPolicy::view` grants only `view_any` holders (never an infected file), because no `ReportModel` exists yet. AC 31 also lets the report's owner download clean files. Group 4/8 should add `|| ($attachment->scan_status === Clean && $this->allowsOn($user, 'view', $attachment->report))` once the relation exists, or authorise the download route on the report.
+2. **Mass pruning deletes files in `pruneAll()`, not `pruning()`.** Laravel's `MassPrunable` deletes in bulk and never calls `pruning()` (Impex's `ArtifactModel` makes the same point), so the model overrides `pruneAll()` to delete each chunk's files and then its rows, and exposes `AttachmentModel::purge()` for report pruning and erasure. Pruning deletes the row as well as the file.
+3. **The GD seam is the bound `ImageSanitiser`.** `AttachmentServiceProvider::boot()` asks `ImageSanitiser::isSupported()` (`extension_loaded('gd')` by default), and tests bind `new ImageSanitiser(gdAvailable: false)`. It throws `ImageSupportMissingException` (a `HecklerException`, 500, in `Attachment/Exceptions`). The action also throws it at run time when GD is gone.
+4. **A scanner failure records `error`.** A throwing scanner or a non-`ScanResult` answer is `error`, and the exception is not reported, because it may quote the file. The job does not retry an `error`. Hosts that want retries can throw from their own queue logic or return `error` and rescan.
+5. **Allowed types are tokens mapped in `MimeSniffer::TYPES`.** `jpeg` accepts `.jpg` and `.jpeg`. A token the map doesn't know is ignored, and `svg`/`html` in config are ignored as well (never accepted). Stored files get the sniffed type's canonical extension.
+6. **Action events carry ids, not models**, so no attachment name reaches Keen, queues or listeners (AC 25).
+7. **The scan job runs on the pipeline queue settings** (`heckler.pipeline.connection/queue/tries`). There is no separate attachments queue key.
+8. **The size check is on the bytes read** (`max_kilobytes * 1024`), before re-encoding. The stored `size` and `sha256` are those of the file as stored (after stripping).
+
+### Deviations
+
+- `actions/actions-events` ("Input is an `{Action}Data` object, never an array"): `StoreAttachmentsAction::handle(string $reportId, array $files)` takes the report id and a list of `UploadedFile`, as the task brief specifies. Uploaded files don't round-trip through a Data object, and the upload field's rules live in `AttachmentRules::forUpload()` for Group 4's `SubmitReportData`. `ScanAttachmentAction` takes the bound model, which the standard allows.
+- `data/value-objects` (`public private(set)` in `Data/`): `ScanResult` is a `final readonly` value in `Attachment/Values`, as the spec's Design section places it (the same deviation as Group 2's tracker values).
+
+### Left undone / notes for later groups
+
+- Nothing in the group is left undone.
+- Group 4: add the reports table to the migration file above; give `ReportModel::attachments()`; merge `AttachmentRules::forUpload()` into `SubmitReportData::rules()`; call `AttachmentModel::purge()` from report pruning; consider the policy owner path (decision 1).
+- Group 6: AC 20 (wait for scans, forward only forwardable, flag on infected) reads `scan_status`; upload with `$attachment->contents()` / `Storage::disk($a->disk)->readStream($a->path)` and record `tracker_attachment_id`.
+- Group 8: the download route (AC 31) serves `mime` with `nosniff`/`no-store`, and must refuse `infected` (the policy already does) and `pending`/`unscanned` to non-`view_any` users.

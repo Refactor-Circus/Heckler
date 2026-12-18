@@ -238,6 +238,9 @@ it('keeps its tables on the configured connection', function (): void {
     expect(Tables::connection())->toBe('feedback')
         ->and(Tables::name('reports'))->toBe('feedback_reports')
         ->and(Tables::name('attachments'))->toBe('heckler_attachments');
+
+    // The migration rolls back on the configured connection after the test.
+    config()->set('heckler.database.connection', null);
 });
 
 it('serves web mcp behind auth by default', function (): void {

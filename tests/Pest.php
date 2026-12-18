@@ -121,7 +121,11 @@ function parityGaps(): array
 
     // What only the pipeline does is no operation of the API. Later groups
     // list their internal actions here (filing, triage, sync, erasure).
-    $internal = [];
+    $internal = [
+        // Called by the report's submit, and by the queued scan job.
+        'StoreAttachmentsAction' => ['http', 'mcp'],
+        'ScanAttachmentAction' => ['http', 'mcp'],
+    ];
 
     return Parity::gaps($root.'/Domains/*/Actions/*.php', [
         'http' => $root.'/Domains/*/Http/Requests/*.php',
@@ -141,4 +145,24 @@ function jiraFixture(string $name, array $overrides = []): array
     $fixture = json_decode((string) file_get_contents(__DIR__.'/Fixtures/Jira/'.$name.'.json'), true, flags: JSON_THROW_ON_ERROR);
 
     return array_replace_recursive($fixture, $overrides);
+}
+
+/**
+ * The bytes of a small image GD drew, as `png`, `jpeg` or `webp`, for
+ * attachment uploads.
+ */
+function testImage(string $format = 'png', int $width = 4, int $height = 3): string
+{
+    $image = imagecreatetruecolor(max(1, $width), max(1, $height));
+    imagefill($image, 0, 0, (int) imagecolorallocate($image, 200, 40, 40));
+
+    ob_start();
+
+    match ($format) {
+        'jpeg' => imagejpeg($image),
+        'webp' => imagewebp($image),
+        default => imagepng($image),
+    };
+
+    return (string) ob_get_clean();
 }

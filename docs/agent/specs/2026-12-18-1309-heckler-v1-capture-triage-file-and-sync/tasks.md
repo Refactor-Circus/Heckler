@@ -25,9 +25,9 @@ depends on: 2
 files: src/Domains/Attachment/**, database/factories/AttachmentModelFactory.php, tests/Feature/Attachment/*
 criteria: 8, 74 (sniffing, limits, storage, EXIF stripping, scanning)
 
-- [ ] 3.1 Write tests: name sanitising, mime sniffed from content (renamed HTML refused, SVG refused), size/dimension limits, random private path, EXIF stripped by re-encoding, scan hook (clean, infected, none gives unscanned), boot fails fast without ext-gd when stripping is on (by a seam)
-- [ ] 3.2 Implement AttachmentModel (+ lifecycle events, MassPrunable on attachment_days), ScanStatus, StoreAttachmentsAction, ScanAttachmentAction + job, MimeSniffer, ImageSanitiser, ScanResult, factory states clean() and infected()
-- [ ] 3.3 Run composer test:unit; all green
+- [x] 3.1 Write tests: name sanitising, mime sniffed from content (renamed HTML refused, SVG refused), size/dimension limits, random private path, EXIF stripped by re-encoding, scan hook (clean, infected, none gives unscanned), boot fails fast without ext-gd when stripping is on (by a seam)
+- [x] 3.2 Implement AttachmentModel (+ lifecycle events, MassPrunable on attachment_days), ScanStatus, StoreAttachmentsAction, ScanAttachmentAction + job, MimeSniffer, ImageSanitiser, ScanResult, factory states clean() and infected()
+- [x] 3.3 Run composer test:unit; all green
 
 ## Group 4: Report model and actions
 depends on: 3
