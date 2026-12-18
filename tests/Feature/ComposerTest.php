@@ -21,10 +21,10 @@ it('requires what it stands on and nothing else', function (): void {
 
     expect(array_keys($require))->toBe(['php', 'laravel/ai', 'laravel/framework', 'laravel/mcp', 'laravel/passport', 'refactor-circus/cortex', 'refactor-circus/impex', 'refactor-circus/keen', 'refactor-circus/keystone'])
         ->and($require['php'])->toBe('^8.5')
-        ->and($require['refactor-circus/keystone'])->toStartWith('^3.')
+        ->and($require['refactor-circus/keystone'])->toStartWith('^4.')
         ->and($require['refactor-circus/keen'])->toStartWith('^4.')
-        ->and($require['refactor-circus/cortex'])->toStartWith('^3.')
-        ->and($require['refactor-circus/impex'])->toStartWith('^3.');
+        ->and($require['refactor-circus/cortex'])->toStartWith('^4.')
+        ->and($require['refactor-circus/impex'])->toStartWith('^4.');
 });
 
 it('never names the packages it must not stand on', function (string $section, string $package): void {

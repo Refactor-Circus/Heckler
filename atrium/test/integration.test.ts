@@ -1,14 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import Heckler, { screens, widgets } from '../src/atrium'
+import Heckler, { screens, shellActions, widgets } from '../src/atrium'
 import HecklerSend from '../src/components/HecklerSend.vue'
+import HecklerSendAction from '../src/components/HecklerSendAction.vue'
 import { routes } from '../src/routes'
 import { expectIntegrationManifest, missingI18nKeys } from '@refactor-circus/atrium/testing'
 
 /*
  * Heckler's integration manifest (`src/integration.json`, built to
  * `dist/atrium/integration.json`): valid as Atrium checks it, the Feedback
- * nav item, the two screens, the `heckler.send` widget, and no shell-wide
- * action (Atrium has no slot for one: decision Q-5).
+ * nav item, the two screens, the `heckler.send` widget and the
+ * `heckler.send` shell action (the top-bar "Send feedback" button).
  */
 
 const manifest = expectIntegrationManifest('src/integration.json', 'heckler')
@@ -51,6 +52,11 @@ describe('the Heckler integration manifest', () => {
   it('offers the heckler.send widget, registered under its key', () => {
     expect((manifest.widgets ?? []).map(widget => widget.key)).toEqual(['heckler.send'])
     expect(widgets['heckler.send']).toBe(HecklerSend)
+  })
+
+  it('offers the heckler.send shell action, its component registered under its key', () => {
+    expect(manifest.actions).toEqual([{ key: 'heckler.send', label: 'Send feedback', icon: 'i-lucide-message-square-plus' }])
+    expect(shellActions['heckler.send']).toBe(HecklerSendAction)
   })
 
   it('reads what the widget needs from config, attachments off by default', () => {

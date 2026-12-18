@@ -2,7 +2,7 @@
 
 ## [Unreleased](https://github.com/Refactor-Circus/Heckler/commits/main)
 
-The first release, to be tagged v0.1.0.
+To be released as v0.1.0, the first release. Requires `refactor-circus/keystone` `^4.0`, `refactor-circus/keen` `^4.0`, `refactor-circus/cortex` `^4.0` and `refactor-circus/impex` `^4.0`; `dev-main` is aliased to `0.1.x-dev`.
 
 ### Added
 
@@ -18,4 +18,4 @@ The first release, to be tagged v0.1.0.
 - Heckler's history from Keen 4, served on its own surfaces: `GET {prefix}/history` (`Keen::historyRoutes('heckler')`) and `list-heckler-history-tool` (`Keen::historyTools('heckler')`), switched by `heckler.keen.history.routes` and `heckler.keen.history.mcp` (both on). Keen redacts the report text fields in entries about a report only (`redactFor(ReportModel::class, ...)`). Requires `refactor-circus/keen` `^4.0`.
 - A JSON API and seven MCP tools, audited by Keen, with the abilities `heckler.reports.submit`, `heckler.reports.view-any`, `heckler.reports.manage` and `heckler.audit.view`.
 - Host hooks on the `Heckler` facade: `gateUsing`, `organizationUsing`, `factsUsing`, `redactUsing`, `scanAttachmentsUsing`, `reportUrlUsing` and `notifyUsing`; test fakes `fakeTracker` and `fakeTriage`.
-- An OpenAPI document, a generated TypeScript client (`@refactor-circus/heckler-client`) and an Atrium module (Feedback inbox, report screen and the `heckler.send` widget), built to WCAG 2.2 AA.
+- An OpenAPI document, a generated TypeScript client (`@refactor-circus/heckler-client`) and an Atrium module (Feedback inbox, report screen, the `heckler.send` widget and the `heckler.send` shell action: a top-bar "Send feedback" button on every page), built to WCAG 2.2 AA against the Atrium 4 SDK.

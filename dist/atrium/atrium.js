@@ -1,21 +1,21 @@
 import { d as e, l as t, m as n, o as r, p as i, u as a } from "./chunks/api-Cu6P92M9.js";
 import { defineAtriumModule as o, integrationData as s, useAtriumIntegration as c, useAtriumScreen as l } from "@refactor-circus/atrium";
-import { UAlert as u, UButton as ee, UCheckbox as te, UFormField as d, UInput as f, ULink as p, URadioGroup as m, UTextarea as h } from "@refactor-circus/atrium/ui";
-import { computed as g, createBlock as _, createCommentVNode as v, createElementBlock as y, createElementVNode as b, createTextVNode as x, createVNode as S, defineComponent as C, isRef as w, openBlock as T, ref as E, shallowRef as D, toDisplayString as O, unref as k, withCtx as A, withModifiers as j } from "vue";
+import { UAlert as u, UButton as d, UCheckbox as ee, UFormField as f, UInput as p, ULink as m, URadioGroup as h, UTextarea as g } from "@refactor-circus/atrium/ui";
+import { computed as _, createBlock as v, createCommentVNode as y, createElementBlock as b, createElementVNode as x, createTextVNode as S, createVNode as C, defineComponent as w, isRef as T, openBlock as E, ref as D, shallowRef as O, toDisplayString as k, unref as A, withCtx as j, withModifiers as te } from "vue";
 import { useI18n as M } from "vue-i18n";
 import { useRoute as N } from "vue-router";
 // src/components/HecklerSend.vue?vue&type=script&setup=true&lang.ts
-var P = ["aria-label"], F = { class: "text-sm font-medium" }, I = { class: "text-sm text-muted" }, L = /* @__PURE__ */ C({
+var P = ["aria-label"], F = { class: "text-sm font-medium" }, I = { class: "text-sm text-muted" }, L = /* @__PURE__ */ w({
 	__name: "HecklerSend",
 	props: {
 		data: {},
 		settings: {}
 	},
-	setup(o, { expose: C }) {
-		let { t: L } = M(), R = N(), { client: z } = c("heckler"), { data: B } = l("heckler.reports"), V = g(() => t(B.value?.data?.options)), H = g(() => Object.entries(V.value.types).map(([e, t]) => ({
+	setup(o, { expose: w }) {
+		let { t: L } = M(), R = N(), { client: z } = c("heckler"), { data: B } = l("heckler.reports"), V = _(() => t(B.value?.data?.options)), H = _(() => Object.entries(V.value.types).map(([e, t]) => ({
 			value: e,
 			label: t
-		}))), U = E(null), W = E(""), G = E(!1), K = D([]), q = E({}), J = E(!1), Y = D(null), X = E(null), Z = E(""), Q = g({
+		}))), U = D(null), W = D(""), G = D(!1), K = O([]), q = D({}), J = D(!1), Y = O(null), X = D(null), Z = D(""), Q = _({
 			get: () => U.value !== null && U.value in V.value.types ? U.value : V.value.default_type,
 			set: (e) => {
 				U.value = e;
@@ -60,26 +60,26 @@ var P = ["aria-label"], F = { class: "text-sm font-medium" }, I = { class: "text
 				}
 			}
 		}
-		return C({ send: $ }), (t, r) => {
-			let i = m, a = d, o = h, s = te, c = f, l = u, g = p, C = ee;
-			return T(), y("section", {
+		return w({ send: $ }), (t, r) => {
+			let i = h, a = f, o = g, s = ee, c = p, l = u, _ = m, w = d;
+			return E(), b("section", {
 				class: "flex flex-col gap-3",
-				"aria-label": k(L)("heckler.send.title"),
+				"aria-label": A(L)("heckler.send.title"),
 				"data-testid": "heckler-send"
 			}, [
-				b("div", null, [b("p", F, O(k(L)("heckler.send.title")), 1), b("p", I, O(k(L)("heckler.send.description")), 1)]),
-				b("form", {
+				x("div", null, [x("p", F, k(A(L)("heckler.send.title")), 1), x("p", I, k(A(L)("heckler.send.description")), 1)]),
+				x("form", {
 					class: "flex flex-col gap-4",
 					novalidate: "",
 					"data-testid": "heckler-send-form",
-					onSubmit: j($, ["prevent"])
+					onSubmit: te($, ["prevent"])
 				}, [
-					S(a, { error: k(q).type }, {
-						default: A(() => [S(i, {
-							modelValue: k(Q),
-							"onUpdate:modelValue": r[0] ||= (e) => w(Q) ? Q.value = e : null,
-							legend: k(L)("heckler.send.type"),
-							items: k(H),
+					C(a, { error: A(q).type }, {
+						default: j(() => [C(i, {
+							modelValue: A(Q),
+							"onUpdate:modelValue": r[0] ||= (e) => T(Q) ? Q.value = e : null,
+							legend: A(L)("heckler.send.type"),
+							items: A(H),
 							orientation: "horizontal",
 							ui: {
 								fieldset: "flex-wrap gap-x-4 gap-y-2",
@@ -95,19 +95,19 @@ var P = ["aria-label"], F = { class: "text-sm font-medium" }, I = { class: "text
 						])]),
 						_: 1
 					}, 8, ["error"]),
-					S(a, {
+					C(a, {
 						name: "message",
-						label: k(L)("heckler.send.message"),
-						help: k(q).message ? void 0 : k(L)("heckler.send.message_help", {
-							min: k(V).message_min_length,
-							max: k(V).message_max_length
+						label: A(L)("heckler.send.message"),
+						help: A(q).message ? void 0 : A(L)("heckler.send.message_help", {
+							min: A(V).message_min_length,
+							max: A(V).message_max_length
 						}),
-						error: k(q).message,
+						error: A(q).message,
 						required: ""
 					}, {
-						default: A(() => [S(o, {
-							modelValue: k(W),
-							"onUpdate:modelValue": r[1] ||= (e) => w(W) ? W.value = e : null,
+						default: j(() => [C(o, {
+							modelValue: A(W),
+							"onUpdate:modelValue": r[1] ||= (e) => T(W) ? W.value = e : null,
 							rows: 4,
 							autoresize: "",
 							class: "w-full",
@@ -119,11 +119,11 @@ var P = ["aria-label"], F = { class: "text-sm font-medium" }, I = { class: "text
 						"help",
 						"error"
 					]),
-					S(s, {
-						modelValue: k(G),
-						"onUpdate:modelValue": r[2] ||= (e) => w(G) ? G.value = e : null,
-						label: k(L)("heckler.send.consent"),
-						description: k(L)("heckler.send.consent_help"),
+					C(s, {
+						modelValue: A(G),
+						"onUpdate:modelValue": r[2] ||= (e) => T(G) ? G.value = e : null,
+						label: A(L)("heckler.send.consent"),
+						description: A(L)("heckler.send.consent_help"),
 						ui: {
 							container: "h-6",
 							base: "size-6"
@@ -134,14 +134,14 @@ var P = ["aria-label"], F = { class: "text-sm font-medium" }, I = { class: "text
 						"label",
 						"description"
 					]),
-					k(V).attachments ? (T(), _(a, {
+					A(V).attachments ? (E(), v(a, {
 						key: 0,
 						name: "attachments",
-						label: k(L)("heckler.send.screenshots"),
-						help: k(q).attachments ? void 0 : k(L)("heckler.send.screenshots_help", { max: k(V).max_files }),
-						error: k(q).attachments
+						label: A(L)("heckler.send.screenshots"),
+						help: A(q).attachments ? void 0 : A(L)("heckler.send.screenshots_help", { max: A(V).max_files }),
+						error: A(q).attachments
 					}, {
-						default: A(() => [S(c, {
+						default: j(() => [C(c, {
 							type: "file",
 							accept: "image/png,image/jpeg,image/webp",
 							multiple: "",
@@ -154,48 +154,71 @@ var P = ["aria-label"], F = { class: "text-sm font-medium" }, I = { class: "text
 						"label",
 						"help",
 						"error"
-					])) : v("", !0),
-					k(X) ? (T(), _(l, {
+					])) : y("", !0),
+					A(X) ? (E(), v(l, {
 						key: 1,
 						color: "error",
 						variant: "subtle",
 						icon: "i-lucide-circle-alert",
-						title: k(X),
+						title: A(X),
 						"data-testid": "heckler-send-failed"
-					}, null, 8, ["title"])) : v("", !0),
-					k(Y) ? (T(), _(l, {
+					}, null, 8, ["title"])) : y("", !0),
+					A(Y) ? (E(), v(l, {
 						key: 2,
 						color: "success",
 						variant: "subtle",
 						icon: "i-lucide-circle-check",
-						title: k(L)("heckler.send.sent", { reference: k(Y).reference }),
+						title: A(L)("heckler.send.sent", { reference: A(Y).reference }),
 						"data-testid": "heckler-send-sent"
 					}, {
-						description: A(() => [S(g, {
-							to: k(e)(k(Y).reference),
+						description: j(() => [C(_, {
+							to: A(e)(A(Y).reference),
 							class: "underline underline-offset-2",
 							"data-testid": "heckler-send-view"
 						}, {
-							default: A(() => [x(O(k(L)("heckler.send.view", { reference: k(Y).reference })), 1)]),
+							default: j(() => [S(k(A(L)("heckler.send.view", { reference: A(Y).reference })), 1)]),
 							_: 1
 						}, 8, ["to"])]),
 						_: 1
-					}, 8, ["title"])) : v("", !0),
-					b("div", null, [S(C, {
+					}, 8, ["title"])) : y("", !0),
+					x("div", null, [C(w, {
 						type: "submit",
 						icon: "i-lucide-send",
-						loading: k(J),
+						loading: A(J),
 						"data-testid": "heckler-send-submit"
 					}, {
-						default: A(() => [x(O(k(L)("heckler.send.submit")), 1)]),
+						default: j(() => [S(k(A(L)("heckler.send.submit")), 1)]),
 						_: 1
 					}, 8, ["loading"])])
 				], 32),
-				S(n, { message: k(Z) }, null, 8, ["message"])
+				C(n, { message: A(Z) }, null, 8, ["message"])
 			], 8, P);
 		};
 	}
-}), R = { heckler: {
+}), R = {
+	class: "flex flex-col gap-4",
+	"data-testid": "heckler-send-action"
+}, z = /* @__PURE__ */ w({
+	__name: "HecklerSendAction",
+	props: { action: {} },
+	emits: ["close"],
+	setup(e, { emit: t }) {
+		let n = t, { t: r } = M();
+		return (e, t) => {
+			let i = d;
+			return E(), b("div", R, [C(L), x("div", null, [C(i, {
+				color: "neutral",
+				variant: "outline",
+				icon: "i-lucide-x",
+				"data-testid": "heckler-send-action-close",
+				onClick: t[0] ||= (e) => n("close")
+			}, {
+				default: j(() => [S(k(A(r)("heckler.send.close")), 1)]),
+				_: 1
+			})])]);
+		};
+	}
+}), B = { heckler: {
 	title: "Feedback",
 	back: "Back to feedback",
 	open: "Open",
@@ -349,9 +372,10 @@ var P = ["aria-label"], F = { class: "text-sm font-medium" }, I = { class: "text
 		closed: "Sending feedback is turned off right now.",
 		throttled: "You have sent a lot of feedback recently. Please try again in a minute.",
 		forbidden: "You may not send feedback.",
-		unavailable: "Feedback is not available."
+		unavailable: "Feedback is not available.",
+		close: "Close"
 	}
-} }, z = [{
+} }, V = [{
 	path: "/heckler/reports/:report",
 	name: "heckler-reports-report",
 	component: () => import("./chunks/_report_-9ND1IiIF.js")
@@ -359,14 +383,15 @@ var P = ["aria-label"], F = { class: "text-sm font-medium" }, I = { class: "text
 	path: "/heckler/reports",
 	name: "heckler-reports",
 	component: () => import("./chunks/reports-cNakLHTd.js")
-}], B = {
+}], H = {
 	"heckler.reports": "heckler-reports",
 	"heckler.report": "heckler-reports-report"
-}, V = { "heckler.send": L }, H = o({
+}, U = { "heckler.send": L }, W = { "heckler.send": z }, G = o({
 	key: "heckler",
-	routes: z,
-	screens: B,
-	widgets: V,
-	messages: { en: R }
+	routes: V,
+	screens: H,
+	widgets: U,
+	shellActions: W,
+	messages: { en: B }
 });
-export { H as default, B as screens, V as widgets };
+export { G as default, H as screens, W as shellActions, U as widgets };

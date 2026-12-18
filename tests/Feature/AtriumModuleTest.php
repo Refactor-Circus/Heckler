@@ -101,10 +101,10 @@ it('was built from the module sources as they are now', function (): void {
         ->and(atriumSourcesHash((string) $root, $info['inputs']))->toBe($info['hash'], 'The Atrium module build is older than its sources: run `pnpm build` in atrium/ and commit dist/atrium.');
 });
 
-it('ships the manifest its sources hold: Feedback, the two screens and the send widget, no shell action', function (): void {
+it('ships the manifest its sources hold: Feedback, the two screens, the send widget and the send shell action', function (): void {
     $root = dirname(__DIR__, 2);
 
-    /** @var array{navigation: list<array{label: string, path: string}>, widgets: list<array{key: string}>, screens: list<array{key: string}>} $built */
+    /** @var array{navigation: list<array{label: string, path: string}>, widgets: list<array{key: string}>, actions: list<array{key: string, label: string}>, screens: list<array{key: string}>} $built */
     $built = json_decode((string) file_get_contents($root.'/dist/atrium/integration.json'), true, flags: JSON_THROW_ON_ERROR);
     $source = json_decode((string) file_get_contents($root.'/atrium/src/integration.json'), true, flags: JSON_THROW_ON_ERROR);
 
@@ -112,7 +112,8 @@ it('ships the manifest its sources hold: Feedback, the two screens and the send 
         ->and(array_column($built['navigation'], 'label', 'path'))->toBe(['/heckler/reports' => 'Feedback'])
         ->and(array_column($built['screens'], 'key'))->toBe(['heckler.reports', 'heckler.report'])
         ->and(array_column($built['widgets'], 'key'))->toBe(['heckler.send'])
-        ->and(array_keys($built))->not->toContain('actions', 'settings', 'hooks');
+        ->and(array_column($built['actions'], 'label', 'key'))->toBe(['heckler.send' => 'Send feedback'])
+        ->and(array_keys($built))->not->toContain('settings', 'hooks');
 });
 
 it('reaches the API only through @refactor-circus/heckler-client', function (): void {

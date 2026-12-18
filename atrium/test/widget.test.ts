@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { VueWrapper } from '@vue/test-utils'
 import HecklerSend from '../src/components/HecklerSend.vue'
+import HecklerSendAction from '../src/components/HecklerSendAction.vue'
 import { useAtrium } from '@refactor-circus/atrium'
 import { clearAtriumData, isChecked, mockAtriumApi, mountIntegration, reply, resetPackageApis, settle, withSetup, type PackageCall } from '@refactor-circus/atrium/testing'
 import { press, tabbables, type } from './a11y'
@@ -59,6 +60,12 @@ describe('registration', () => {
     const atrium = await withSetup(() => useAtrium())
 
     expect(atrium.widgets.get('heckler.send')).toBe(HecklerSend)
+  })
+
+  it('registers the shell action under heckler.send', async () => {
+    const atrium = await withSetup(() => useAtrium())
+
+    expect(atrium.shellActions.get('heckler.send')).toBe(HecklerSendAction)
   })
 })
 
@@ -198,5 +205,42 @@ describe('the heckler.send widget by keyboard alone', () => {
 
     expect(callsTo(calls, 'POST', '/reports')[0]?.body).toEqual({ type: 'bug', message: 'Keyboard only, this still reaches the team.', contact_consent: true, page: '/dashboards/home' })
     expect(live(wrapper)).toBe('Thank you. Your feedback was sent as FR-KEYS.')
+  })
+})
+
+describe('the heckler.send shell action', () => {
+  async function mountAction(): Promise<VueWrapper> {
+    api.mockImplementation(async (path, query) => screenFor(path, query?.query?.record, options()))
+
+    mounted = await mountIntegration(HecklerSendAction, 'heckler', {
+      attachTo: document.body,
+      props: { action: { key: 'heckler.send', label: 'Send feedback' } },
+      route: '/heckler/reports'
+    })
+    await settle()
+
+    return mounted
+  }
+
+  it('sends through the same form, and keeps the outcome on screen', async () => {
+    const calls = mockHeckler({ 'POST /reports': reply(201, { data: sent({ reference: 'FR-TOP' }) }) })
+    const wrapper = await mountAction()
+
+    type(message(wrapper), 'The export button does nothing.')
+    await wrapper.find('[data-testid="heckler-send-form"]').trigger('submit')
+    await settle()
+
+    expect(callsTo(calls, 'POST', '/reports')[0]?.body).toEqual({ type: 'other', message: 'The export button does nothing.', contact_consent: false, page: '/heckler/reports' })
+    expect(wrapper.find('[data-testid="heckler-send-sent"]').text()).toContain('Your feedback was sent as FR-TOP.')
+    expect(wrapper.emitted('close')).toBeUndefined()
+  })
+
+  it('emits close when the reporter closes it', async () => {
+    const wrapper = await mountAction()
+
+    await wrapper.find('[data-testid="heckler-send-action-close"]').trigger('click')
+
+    expect(wrapper.find('[data-testid="heckler-send-action-close"]').text()).toBe('Close')
+    expect(wrapper.emitted('close')).toHaveLength(1)
   })
 })

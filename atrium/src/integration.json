@@ -31,6 +31,13 @@
       }
     }
   ],
+  "actions": [
+    {
+      "key": "heckler.send",
+      "label": "Send feedback",
+      "icon": "i-lucide-message-square-plus"
+    }
+  ],
   "screens": [
     {
       "key": "heckler.reports",

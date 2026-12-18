@@ -55,7 +55,7 @@ php artisan vendor:publish --tag="heckler-migrations"
 php artisan migrate
 ```
 
-Heckler requires Keystone, [Keen](https://github.com/Refactor-Circus/Keen) (the audit log), Impex (the webhook receiver) and Cortex (the triage agent), the Laravel AI SDK, Laravel MCP and [Laravel Passport](https://laravel.com/docs/passport), and Composer installs them with it. None of them loads its migrations from the package: publish each, as above, and skip a tag whose migrations your app already has. `--tag="heckler"` publishes Heckler's config, migration and views at once; `--tag="heckler-views"` the mail and unsubscribe views alone.
+Heckler requires Keystone 4, [Keen](https://github.com/Refactor-Circus/Keen) (the audit log), Impex (the webhook receiver) and Cortex (the triage agent), the Laravel AI SDK, Laravel MCP and [Laravel Passport](https://laravel.com/docs/passport), and Composer installs them with it. None of them loads its migrations from the package: publish each, as above, and skip a tag whose migrations your app already has. `--tag="heckler"` publishes Heckler's config, migration and views at once; `--tag="heckler-views"` the mail and unsubscribe views alone.
 
 The JSON API and the MCP server sit behind Passport's `auth:api` guard (`heckler.routes.middleware` and `heckler.mcp.web.middleware` are `['api', 'auth:api']`). Run `php artisan passport:install`, give the `api` guard the `passport` driver in `config/auth.php`, and add Passport's `HasApiTokens` to your user model. To keep another guard, replace `auth:api` in the published config; never drop the authentication middleware.
 
@@ -323,7 +323,7 @@ It holds the reference, the type, the first 140 characters of the reporter's mes
 
 The Atrium widget and screens are built to WCAG 2.2 AA: visible labels and programmatic names on every control; errors in text beside the field, with a suggestion; success and errors announced in a polite live region; everything by keyboard with no trap, dialogs that trap focus, close on Esc and return focus; visible focus never hidden by sticky UI; 24×24 px targets; contrast for text and controls; reflow at 320 px and text spacing; status in words, not only colour; no time limit on writing. The consent checkbox is unticked by default and states its purpose.
 
-Atrium modules cannot declare a shell-wide action, so Heckler offers the `heckler.send` widget and a Feedback navigation item rather than a global "Send feedback" button. Place the widget in the same spot on every screen to meet 3.2.6 Consistent Help.
+Heckler declares the `heckler.send` shell action, so Atrium puts a "Send feedback" button in the top bar of every page, opening the same form as the widget in a slide-over that stays open, with the report's reference, until it is closed. That meets 3.2.6 Consistent Help on its own; the `heckler.send` widget and the Feedback navigation item are there too.
 
 ## HTTP API
 
@@ -371,7 +371,7 @@ Heckler ships an Atrium module, JavaScript only: Atrium finds the built `dist/at
 - a **report** screen: for the owner, their text, status, note and the consent toggle; for admins, the triage record, the issue link, approve with overrides, retry, dismiss and the public note;
 - the **`heckler.send`** widget, offered for you to place: type, message, the consent checkbox and, when attachments are on, a screenshot picker.
 
-The widget and screens label types from `atrium.integrations.heckler.types` (default: the five shipped types), because Atrium's `$config` expressions cannot read the nested `heckler.types` map. A host that adds or relabels a type in `heckler.types` lists it there too. Status is shown as text, never colour alone; there is no shell-wide "Send feedback" action, because Atrium modules cannot declare one, so place the widget in the same spot on every dashboard (WCAG 3.2.6).
+The widget and screens label types from `atrium.integrations.heckler.types` (default: the five shipped types), because Atrium's `$config` expressions cannot read the nested `heckler.types` map. A host that adds or relabels a type in `heckler.types` lists it there too. Status is shown as text, never colour alone; the top-bar "Send feedback" action (`heckler.send` in the manifest's `actions`, its component registered in the module's `shellActions`) is in the same place on every page (WCAG 3.2.6).
 
 The sources are in `atrium/`. After changing them or the client: `cd atrium && pnpm install && pnpm typecheck && pnpm test && pnpm build`, and commit `dist/atrium/`.
 
@@ -503,7 +503,6 @@ Every section of `config/heckler.php`, with its banner in the file:
 - Voting, themes and clustering, NPS and CSAT.
 - Alerts on overdue reports (the SLA is a field and a filter only).
 - Outbound filing as an Impex flow (it is a queued job).
-- A shell-wide "Send feedback" action in Atrium, which needs Atrium to support module shell actions.
 
 ## What is not verified
 

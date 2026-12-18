@@ -153,7 +153,8 @@
       "closed": "Sending feedback is turned off right now.",
       "throttled": "You have sent a lot of feedback recently. Please try again in a minute.",
       "forbidden": "You may not send feedback.",
-      "unavailable": "Feedback is not available."
+      "unavailable": "Feedback is not available.",
+      "close": "Close"
     }
   }
 }
