@@ -1,0 +1,38 @@
+name: a11y
+
+# Atrium's browser accessibility check over this package's screens: the
+# workbench serves the committed dist/atrium inside the real shell, answers the
+# API from openapi.json, and axe-core in Chromium checks every page at WCAG
+# 2.0/2.1 A and AA and 2.2 AA, contrast included, in light and dark. The
+# Vitest suites' expectAccessible() covers what happy-dom can check.
+#
+# Pinned to Atrium's 4.0 branch until it is merged: then use @main and drop
+# atrium-ref.
+
+on:
+  push:
+    branches:
+      - main
+      - '*.x'
+    paths:
+      - 'atrium/**'
+      - 'dist/atrium/**'
+      - 'openapi.json'
+      - '.github/workflows/a11y.yml'
+  pull_request:
+    paths:
+      - 'atrium/**'
+      - 'dist/atrium/**'
+      - 'openapi.json'
+      - '.github/workflows/a11y.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  a11y:
+    uses: refactor-circus/atrium/.github/workflows/a11y.yml@ring-master/2026-12-18-1804-integration-fixtures-for-new-screens-kee
+    with:
+      package: Heckler
+      atrium-ref: ring-master/2026-12-18-1804-integration-fixtures-for-new-screens-kee
+      only: /atrium/heckler
