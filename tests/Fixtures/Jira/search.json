@@ -1,0 +1,23 @@
+{
+    "issues": [
+        {
+            "id": "10003",
+            "key": "FB-3",
+            "fields": {
+                "summary": "Export to CSV fails for large reports",
+                "status": {"name": "To Do", "statusCategory": {"id": 2, "key": "new", "name": "To Do"}},
+                "created": "2026-12-03T09:00:00.000+0000"
+            }
+        },
+        {
+            "id": "10001",
+            "key": "FB-1",
+            "fields": {
+                "summary": "Export button does nothing",
+                "status": {"name": "In Progress", "statusCategory": {"id": 4, "key": "indeterminate", "name": "In Progress"}},
+                "created": "2026-12-01T09:00:00.000+0000"
+            }
+        }
+    ],
+    "isLast": true
+}
