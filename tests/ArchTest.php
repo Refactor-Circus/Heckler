@@ -182,7 +182,7 @@ arch('every model has a policy in heckler.policies')
 
 arch('tables are named through Tables, never as literals')
     ->expect(fn (): array => Arch::literalTableNames(
-        array_values(array_filter(hecklerSourceFiles(withMigrations: true), fn (string $path): bool => ! str_ends_with($path, 'Support/Tables.php'))),
+        array_values(array_filter(hecklerSourceFiles(withMigrations: true), fn (string $path): bool => ! str_ends_with(str_replace('\\', '/', $path), 'Support/Tables.php'))),
         array_values(Tables::DEFAULTS),
     ))
     ->toBeEmpty();
