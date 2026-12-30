@@ -47,8 +47,6 @@ arch('the package source declares strict types')
     ->expect(HECKLER_NAMESPACE)
     ->toUseStrictTypes();
 
-arch()->preset()->refactorCircus();
-
 arch('nothing uses Scramble, which only the workbench configures')
     ->expect(HECKLER_NAMESPACE)
     ->not->toUse('Dedoc\Scramble');

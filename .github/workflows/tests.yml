@@ -52,17 +52,6 @@ jobs:
           # The matrix pins above rewrote composer.json; ComposerTest reads the committed one.
           git checkout -- composer.json
 
-      # The install skips scripts, so Ringside's plugin has not synced: the
-      # gitignored generated files are rebuilt here, and the committed ones
-      # (the AGENTS.md block, agent settings) must come out unchanged.
-      - name: Ring Master generated files
-        run: |
-          vendor/bin/ringside sync
-          git diff --exit-code -- AGENTS.md .agents docs/agent
-
-      - name: Ring Master check
-        run: vendor/bin/ringside check
-
       - name: PHPStan
         run: composer analyse
 

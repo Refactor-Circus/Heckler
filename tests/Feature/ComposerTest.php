@@ -30,7 +30,6 @@ it('requires what it stands on and nothing else', function (): void {
 it('never names the packages it must not stand on', function (string $section, string $package): void {
     expect((array) (composerManifest()[$section] ?? []))->not->toHaveKey($package);
 })->with(['require', 'require-dev', 'suggest'])->with([
-    'refactor-circus/foundry',
     'refactor-circus/pennantplus',
     'laravel/pennant',
     'refactor-circus/roster',
@@ -51,8 +50,6 @@ it('installs its suite packages from their repositories', function (): void {
         'https://github.com/Refactor-Circus/Cortex.git',
         'https://github.com/Refactor-Circus/Impex.git',
         'https://github.com/Refactor-Circus/Keen.git',
-        'https://github.com/Refactor-Circus/Ringside.git',
-        'https://github.com/Refactor-Circus/Standards.git',
     ]);
 });
 
