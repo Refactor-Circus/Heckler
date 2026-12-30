@@ -16,8 +16,7 @@ import { inboxed, mockHeckler, options, page, screenFor, sent } from './heckler'
  *
  * axe-core in happy-dom has no layout: contrast (1.4.3, 1.4.11) is checked
  * by Atrium's browser accessibility job, and target size (2.5.8), reflow
- * (1.4.10), text spacing (1.4.12) and focus not obscured (2.4.11) by hand;
- * build.md lists them.
+ * (1.4.10), text spacing (1.4.12) and focus not obscured (2.4.11) by hand.
  */
 
 const { api } = vi.hoisted(() => ({

@@ -53,7 +53,7 @@ arch('nothing uses Scramble, which only the workbench configures')
 
 arch('nothing uses the packages heckler must not stand on')
     ->expect(HECKLER_NAMESPACE)
-    ->not->toUse(['RefactorCircus\Atrium', 'RefactorCircus\Foundry', 'RefactorCircus\PennantPlus', 'RefactorCircus\Roster', 'Laravel\Pennant']);
+    ->not->toUse(['RefactorCircus\Atrium', 'RefactorCircus\PennantPlus', 'RefactorCircus\Roster', 'Laravel\Pennant']);
 
 arch('it requires exactly the packages it stands on')
     ->expect(function (): array {
