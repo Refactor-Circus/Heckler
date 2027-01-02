@@ -8,6 +8,7 @@ use RefactorCircus\Heckler\Domains\Attachment\Models\AttachmentModel;
 use RefactorCircus\Heckler\Domains\Report\Data\ReporterData;
 use RefactorCircus\Heckler\Domains\Report\Enums\TriageOutcome;
 use RefactorCircus\Heckler\Domains\Report\Events\ReporterForgettingActionEvent;
+use RefactorCircus\Heckler\Domains\Report\Events\ReporterForgettingFailedActionEvent;
 use RefactorCircus\Heckler\Domains\Report\Events\ReporterForgottenActionEvent;
 use RefactorCircus\Heckler\Domains\Report\Jobs\RedactTrackerCopyJob;
 use RefactorCircus\Heckler\Domains\Report\Models\ReportModel;
@@ -20,6 +21,7 @@ use RefactorCircus\Heckler\Heckler;
 use RefactorCircus\Heckler\Support\Tables;
 use RefactorCircus\Keystone\Actions\Action;
 use RefactorCircus\Keystone\Packages\PackageRegistry;
+use Throwable;
 
 /**
  * Erase a reporter (criterion 73, GDPR Art. 17, decision Q-7): delete
@@ -50,7 +52,13 @@ final class ForgetReporterAction extends Action
     {
         ReporterForgettingActionEvent::dispatch($data->userType, $data->userId);
 
-        $result = $this->perform($data);
+        try {
+            $result = $this->perform($data);
+        } catch (Throwable $exception) {
+            ReporterForgettingFailedActionEvent::dispatch($exception, $data->userType, $data->userId);
+
+            throw $exception;
+        }
 
         ReporterForgottenActionEvent::dispatch(
             $data->userType,

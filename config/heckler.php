@@ -4,6 +4,15 @@ declare(strict_types=1);
 
 use RefactorCircus\Heckler\Domains\Attachment\Models\AttachmentModel;
 use RefactorCircus\Heckler\Domains\Attachment\Policies\AttachmentPolicy;
+use RefactorCircus\Heckler\Domains\Report\Events\ReportApprovedActionEvent;
+use RefactorCircus\Heckler\Domains\Report\Events\ReportConsentUpdatedActionEvent;
+use RefactorCircus\Heckler\Domains\Report\Events\ReportDismissedActionEvent;
+use RefactorCircus\Heckler\Domains\Report\Events\ReporterExportedActionEvent;
+use RefactorCircus\Heckler\Domains\Report\Events\ReporterForgottenActionEvent;
+use RefactorCircus\Heckler\Domains\Report\Events\ReportFiledActionEvent;
+use RefactorCircus\Heckler\Domains\Report\Events\ReportKeptInInboxActionEvent;
+use RefactorCircus\Heckler\Domains\Report\Events\ReportRetriedActionEvent;
+use RefactorCircus\Heckler\Domains\Report\Events\ReportSubmittedActionEvent;
 use RefactorCircus\Heckler\Domains\Report\Models\ReportModel;
 use RefactorCircus\Heckler\Domains\Report\Policies\ReportPolicy;
 
@@ -630,10 +639,48 @@ return [
     | enabled: On by default (HECKLER_AUDIT_ENABLED). Off, Keen records
     |          nothing of Heckler's.
     |
+    | With Laravel Pennant, `audit.enabled` is only the starting value of the
+    | `heckler.keen` flag, which then decides, for everyone.
+    |
     */
 
     'audit' => [
         'enabled' => filter_var(env('HECKLER_AUDIT_ENABLED', true), FILTER_VALIDATE_BOOLEAN),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Spotlight
+    |--------------------------------------------------------------------------
+    |
+    | refactor-circus/spotlight, the suite's analytics, tracks these events
+    | for signed-in users when it is installed. Without it, nothing reads
+    | this section.
+    |
+    | enabled: On by default (HECKLER_SPOTLIGHT_ENABLED). With Laravel Pennant
+    |          this is only the starting value of `heckler.spotlight`.
+    | events:  The events to track, by class, and the name of each in your
+    |          analytics. Each stores the keys of its models and its enums,
+    |          numbers and booleans, never text. Remove a line to stop
+    |          tracking it, or add any other event of Heckler's, such as a
+    |          failed one (`...FailedActionEvent`). `spotlight.events` in
+    |          Spotlight's own config wins over this list.
+    |
+    */
+
+    'spotlight' => [
+        'enabled' => filter_var(env('HECKLER_SPOTLIGHT_ENABLED', true), FILTER_VALIDATE_BOOLEAN),
+        'events' => [
+            ReportSubmittedActionEvent::class => 'Report Submitted',
+            ReportApprovedActionEvent::class => 'Report Approved',
+            ReportDismissedActionEvent::class => 'Report Dismissed',
+            ReportFiledActionEvent::class => 'Report Filed',
+            ReportRetriedActionEvent::class => 'Report Retried',
+            ReportKeptInInboxActionEvent::class => 'Report Kept In Inbox',
+            ReportConsentUpdatedActionEvent::class => 'Report Consent Updated',
+            ReporterExportedActionEvent::class => 'Reporter Exported',
+            ReporterForgottenActionEvent::class => 'Reporter Forgotten',
+        ],
     ],
 
     /*

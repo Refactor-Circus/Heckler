@@ -397,6 +397,8 @@ People read their own reports. The abilities, defined in Keystone's `Abilities` 
 | `heckler.reports.view-any` | Read every report and the inbox. | admin |
 | `heckler.reports.manage` | Approve, retry and dismiss reports, and write their public note. | admin |
 | `heckler.audit.view` | Read Heckler's whole history in Keen. | admin |
+| `heckler.keen` | `audit.enabled` | on |
+| `heckler.spotlight` | `spotlight.enabled` | on |
 
 A report's history needs `view` on it. Consent is always the owner's alone. With `heckler.authorization.enabled` off, every signed-in user passes every check except consent; leave it on in production.
 
@@ -411,6 +413,24 @@ A report's history needs `view` on it. Consent is always the owner's alone. With
 | `heckler:forget {id} {--type=}` | Erase a user's reports and files, and queue the tracker redactions. |
 
 Each goes through the same action as the API.
+
+## Failed actions and analytics
+
+Every action that fires an event when it starts and when it finishes also fires one when it fails: `...FailedActionEvent`, named after the starting event. It carries the exception first, then what the starting event carried, and the exception still reaches the caller. Failed events fire at once, not after a commit, since the action's own work was rolled back.
+
+```php
+use RefactorCircus\Heckler\Domains\Report\Events\ReportSubmittingFailedActionEvent;
+
+Event::listen(function (ReportSubmittingFailedActionEvent $event): void {
+    report_to_ops($event->exception);
+});
+```
+
+An exception often cannot be serialized, so in a queued listener copy what you need from it first. Listen for every failure in the suite with `RefactorCircus\Keystone\Contracts\ActionFailedEvent`.
+
+With `keen.failures` on, [Keen](https://github.com/Refactor-Circus/Keen) records failed actions in the audit log too, without the message or the input.
+
+With [Spotlight](https://github.com/Refactor-Circus/Spotlight) installed, the events named in `heckler.spotlight.events` are tracked for signed-in users. Set `HECKLER_SPOTLIGHT_ENABLED=false`, or turn off the `heckler.spotlight` flag, to stop. Heckler does not require Spotlight.
 
 ## Testing your app
 
@@ -497,6 +517,7 @@ Every section of `config/heckler.php`, with its banner in the file:
 | `database` | `connection` (`HECKLER_DB_CONNECTION`). |
 | `impex` | `enabled`: the webhook channel and sync flow. |
 | `audit` | `enabled`: Keen auditing. |
+| `spotlight` | `enabled`, `events`: the events Spotlight tracks, when it is installed. |
 | `keen` | `history.routes`, `history.mcp`: whether Heckler serves its history route and tool (both on). |
 | `cortex` | `enabled`, `server`, `tools`: the agent's registration and Heckler's tools in Cortex. |
 | `routes` | `enabled`, `prefix`, `middleware`, `submit_limiter`, `unsubscribe_middleware`. |

@@ -8,9 +8,11 @@ use Illuminate\Support\Carbon;
 use RefactorCircus\Heckler\Domains\Report\Data\ReporterData;
 use RefactorCircus\Heckler\Domains\Report\Events\ReporterExportedActionEvent;
 use RefactorCircus\Heckler\Domains\Report\Events\ReporterExportingActionEvent;
+use RefactorCircus\Heckler\Domains\Report\Events\ReporterExportingFailedActionEvent;
 use RefactorCircus\Heckler\Domains\Report\Models\ReportModel;
 use RefactorCircus\Heckler\Domains\Report\Resources\ReportResource;
 use RefactorCircus\Keystone\Actions\Action;
+use Throwable;
 
 /**
  * Everything Heckler holds about one reporter, for an access or
@@ -28,19 +30,25 @@ final class ExportReporterAction extends Action
     {
         ReporterExportingActionEvent::dispatch($data->userType, $data->userId);
 
-        $reports = ReportModel::query()
-            ->where('user_type', $data->userType)
-            ->where('user_id', $data->userId)
-            ->with('attachments')
-            ->orderBy('submitted_at')
-            ->orderBy('id')
-            ->get();
+        try {
+            $reports = ReportModel::query()
+                ->where('user_type', $data->userType)
+                ->where('user_id', $data->userId)
+                ->with('attachments')
+                ->orderBy('submitted_at')
+                ->orderBy('id')
+                ->get();
 
-        $document = [
-            'reporter' => ['type' => $data->userType, 'id' => $data->userId],
-            'exported_at' => Carbon::now()->toIso8601String(),
-            'reports' => array_values($reports->map(fn (ReportModel $report): array => (new ReportResource($report))->resolve())->all()),
-        ];
+            $document = [
+                'reporter' => ['type' => $data->userType, 'id' => $data->userId],
+                'exported_at' => Carbon::now()->toIso8601String(),
+                'reports' => array_values($reports->map(fn (ReportModel $report): array => (new ReportResource($report))->resolve())->all()),
+            ];
+        } catch (Throwable $exception) {
+            ReporterExportingFailedActionEvent::dispatch($exception, $data->userType, $data->userId);
+
+            throw $exception;
+        }
 
         ReporterExportedActionEvent::dispatch(
             $data->userType,

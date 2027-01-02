@@ -9,8 +9,10 @@ use Illuminate\Support\Carbon;
 use RefactorCircus\Heckler\Domains\Report\Enums\ReportStatus;
 use RefactorCircus\Heckler\Domains\Report\Events\StaleIssueKeysListedActionEvent;
 use RefactorCircus\Heckler\Domains\Report\Events\StaleIssueKeysListingActionEvent;
+use RefactorCircus\Heckler\Domains\Report\Events\StaleIssueKeysListingFailedActionEvent;
 use RefactorCircus\Heckler\Domains\Report\Models\ReportModel;
 use RefactorCircus\Keystone\Actions\Action;
+use Throwable;
 
 /**
  * The issues the reconcile should read again (criterion 67): the distinct
@@ -31,7 +33,13 @@ final class ListStaleIssueKeysAction extends Action
     {
         StaleIssueKeysListingActionEvent::dispatch($tracker, $staleAfterMinutes, $limit);
 
-        $keys = $limit < 1 ? [] : $this->keys($tracker, Carbon::now()->subMinutes(max(0, $staleAfterMinutes)), $limit);
+        try {
+            $keys = $limit < 1 ? [] : $this->keys($tracker, Carbon::now()->subMinutes(max(0, $staleAfterMinutes)), $limit);
+        } catch (Throwable $exception) {
+            StaleIssueKeysListingFailedActionEvent::dispatch($exception, $tracker, $staleAfterMinutes, $limit);
+
+            throw $exception;
+        }
 
         StaleIssueKeysListedActionEvent::dispatch($tracker, $keys);
 
