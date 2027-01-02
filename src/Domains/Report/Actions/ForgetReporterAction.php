@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace RefactorCircus\Heckler\Domains\Report\Actions;
 
-use Illuminate\Contracts\Config\Repository;
 use RefactorCircus\Heckler\Domains\Attachment\Models\AttachmentModel;
 use RefactorCircus\Heckler\Domains\Report\Data\ReporterData;
 use RefactorCircus\Heckler\Domains\Report\Enums\TriageOutcome;
@@ -20,6 +19,7 @@ use RefactorCircus\Heckler\Domains\Tracker\Services\TrackerManager;
 use RefactorCircus\Heckler\Heckler;
 use RefactorCircus\Heckler\Support\Tables;
 use RefactorCircus\Keystone\Actions\Action;
+use RefactorCircus\Keystone\Packages\PackageRegistry;
 
 /**
  * Erase a reporter (criterion 73, GDPR Art. 17, decision Q-7): delete
@@ -39,7 +39,6 @@ use RefactorCircus\Keystone\Actions\Action;
 final class ForgetReporterAction extends Action
 {
     public function __construct(
-        private readonly Repository $config,
         private readonly Heckler $heckler,
         private readonly TrackerManager $trackers,
     ) {}
@@ -130,7 +129,7 @@ final class ForgetReporterAction extends Action
      */
     private function canRedact(string $tracker): bool
     {
-        if (! (bool) $this->config->get('heckler.filing.enabled', false)
+        if (! app(PackageRegistry::class)->get('heckler')->active('filing')
             || ! $this->heckler->allows(Heckler::FEEDBACK, null)
             || ! $this->heckler->allows(Heckler::FILING, null)) {
             return false;

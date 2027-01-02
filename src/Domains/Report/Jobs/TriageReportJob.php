@@ -27,6 +27,7 @@ use RefactorCircus\Heckler\Domains\Triage\Data\TriageReportData;
 use RefactorCircus\Heckler\Heckler;
 use RefactorCircus\Heckler\Support\Redaction\Redactor;
 use RefactorCircus\Heckler\Support\Tables;
+use RefactorCircus\Keystone\Packages\PackageRegistry;
 use Throwable;
 
 /**
@@ -101,7 +102,7 @@ final class TriageReportJob implements ShouldQueue
         $data = new TriageReportData($report->message, $report->type, $report->page, $report->reference);
 
         try {
-            return (bool) $config->get('heckler.triage.enabled', true)
+            return app(PackageRegistry::class)->get('heckler')->active('triage')
                 ? $triage->execute($data)
                 : TriageDecision::untriaged($redactor->redact($report->message)->text);
         } catch (TrackerRateLimitedException $exception) {

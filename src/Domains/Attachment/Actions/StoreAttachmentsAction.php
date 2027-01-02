@@ -21,6 +21,7 @@ use RefactorCircus\Heckler\Domains\Attachment\Support\ImageSanitiser;
 use RefactorCircus\Heckler\Domains\Attachment\Support\MimeSniffer;
 use RefactorCircus\Heckler\Support\Tables;
 use RefactorCircus\Keystone\Actions\Action;
+use RefactorCircus\Keystone\Packages\PackageRegistry;
 use Throwable;
 
 /**
@@ -74,7 +75,7 @@ final class StoreAttachmentsAction extends Action
             return new Collection;
         }
 
-        if (! (bool) $this->config->get('heckler.attachments.enabled', false)) {
+        if (! app(PackageRegistry::class)->get('heckler')->active('attachments')) {
             throw ValidationException::withMessages([self::FIELD => 'Attachments are not accepted.']);
         }
 

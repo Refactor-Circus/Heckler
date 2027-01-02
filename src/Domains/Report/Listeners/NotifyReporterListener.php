@@ -14,6 +14,7 @@ use RefactorCircus\Heckler\Domains\Report\Models\ReportModel;
 use RefactorCircus\Heckler\Domains\Report\Notifications\ReportStatusChangedNotification;
 use RefactorCircus\Heckler\Heckler;
 use RefactorCircus\Heckler\Support\Tables;
+use RefactorCircus\Keystone\Packages\PackageRegistry;
 
 /**
  * Tell the reporter their report's public status changed (criterion 77):
@@ -61,8 +62,8 @@ final readonly class NotifyReporterListener
     {
         $statuses = $this->config->get('heckler.notifications.on', []);
 
-        return (bool) $this->config->get('heckler.enabled', true)
-            && filter_var($this->config->get('heckler.notifications.enabled', true), FILTER_VALIDATE_BOOLEAN)
+        return app(PackageRegistry::class)->get('heckler')->active('feedback')
+            && app(PackageRegistry::class)->get('heckler')->active('notifications')
             && $report->contact_consent
             && in_array($to->value, is_array($statuses) ? $statuses : [], true)
             && ! in_array($to->value, $report->notified_statuses ?? [], true);

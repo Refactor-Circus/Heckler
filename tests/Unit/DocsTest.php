@@ -205,7 +205,7 @@ it('documents the decisions hosts must act on', function (string $needle): void 
     'one-click unsubscribe' => ['List-Unsubscribe-Post'],
     'redaction limits' => ['does not guarantee'],
     'Passport guard' => ['auth:api'],
-    'PennantPlus example' => ['PennantPlus'],
+    'Pennant flags' => ['Laravel Pennant', 'heckler.submissions'],
     'agent fake' => ['HecklerTriageAgent::fake('],
 ]);
 

@@ -10,6 +10,7 @@ use RefactorCircus\Heckler\Domains\Report\Models\ReportModel;
 use RefactorCircus\Heckler\Domains\Tracker\Contracts\Tracker;
 use RefactorCircus\Heckler\Domains\Tracker\Services\NullTracker;
 use RefactorCircus\Heckler\Heckler;
+use RefactorCircus\Keystone\Packages\PackageRegistry;
 use Throwable;
 
 /**
@@ -41,13 +42,13 @@ trait RunsOnThePipeline
     }
 
     /**
-     * Whether a report may be written to the tracker now: `filing.enabled`,
+     * Whether a report may be written to the tracker now: the `filing` feature,
      * the `feedback` and `filing` switches (asked with no user, as a job
      * has none), and a tracker other than `null`.
      */
     private function filingAllowed(Heckler $heckler): bool
     {
-        return (bool) app(Repository::class)->get('heckler.filing.enabled', false)
+        return app(PackageRegistry::class)->get('heckler')->active('filing')
             && $heckler->allows(Heckler::FEEDBACK, null)
             && $heckler->allows(Heckler::FILING, null)
             && app(Tracker::class)->name() !== NullTracker::NAME;

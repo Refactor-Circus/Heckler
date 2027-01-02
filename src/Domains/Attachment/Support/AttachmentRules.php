@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace RefactorCircus\Heckler\Domains\Attachment\Support;
 
 use Illuminate\Contracts\Config\Repository;
+use RefactorCircus\Keystone\Packages\PackageRegistry;
 
 /**
  * The validation rules of the upload field, for the report's submit input
@@ -23,7 +24,7 @@ final class AttachmentRules
     {
         $config = app(Repository::class);
 
-        if (! (bool) $config->get('heckler.attachments.enabled', false)) {
+        if (! app(PackageRegistry::class)->get('heckler')->active('attachments')) {
             return [$field => ['prohibited']];
         }
 

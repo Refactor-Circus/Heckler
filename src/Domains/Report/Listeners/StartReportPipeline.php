@@ -10,6 +10,7 @@ use RefactorCircus\Heckler\Domains\Report\Events\ReportSubmittedActionEvent;
 use RefactorCircus\Heckler\Domains\Report\Models\ReportModel;
 use RefactorCircus\Heckler\Domains\Report\Support\Pipeline;
 use RefactorCircus\Heckler\Heckler;
+use RefactorCircus\Keystone\Packages\PackageRegistry;
 
 /**
  * Start the pipeline for a new report (criterion 16): queue its triage,
@@ -36,7 +37,7 @@ final readonly class StartReportPipeline
 
         $files = (bool) $this->config->get("heckler.types.{$report->type}.file", true);
 
-        if ((bool) $this->config->get('heckler.triage.enabled', true) || $files) {
+        if (app(PackageRegistry::class)->get('heckler')->active('triage') || $files) {
             $this->pipeline->dispatchTriage($report);
         }
     }

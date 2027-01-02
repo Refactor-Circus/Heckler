@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace RefactorCircus\Heckler\Domains\Report\Actions;
 
 use Illuminate\Contracts\Auth\Authenticatable;
-use Illuminate\Contracts\Config\Repository;
 use Illuminate\Support\Carbon;
 use Illuminate\Validation\ValidationException;
 use RefactorCircus\Heckler\Domains\Report\Data\ApproveReportData;
@@ -21,6 +20,7 @@ use RefactorCircus\Heckler\Domains\Tracker\Services\NullTracker;
 use RefactorCircus\Heckler\Heckler;
 use RefactorCircus\Heckler\Support\Tables;
 use RefactorCircus\Keystone\Actions\Action;
+use RefactorCircus\Keystone\Packages\PackageRegistry;
 
 /**
  * A person approves a report for filing (criterion 18): from
@@ -35,7 +35,6 @@ final class ApproveReportAction extends Action
     public const string FIELD = 'report';
 
     public function __construct(
-        private readonly Repository $config,
         private readonly Heckler $heckler,
         private readonly PublicNote $publicNote,
         private readonly Pipeline $pipeline,
@@ -97,7 +96,7 @@ final class ApproveReportAction extends Action
      */
     private function guardFilingAllowed(Authenticatable $reviewer): void
     {
-        if (! (bool) $this->config->get('heckler.filing.enabled', false) || ! $this->heckler->allows(Heckler::FILING, $reviewer)) {
+        if (! app(PackageRegistry::class)->get('heckler')->active('filing') || ! $this->heckler->allows(Heckler::FILING, $reviewer)) {
             throw ValidationException::withMessages([self::FIELD => 'Filing to the issue tracker is turned off, so the report cannot be approved.']);
         }
 

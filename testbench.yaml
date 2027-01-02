@@ -1,5 +1,9 @@
 laravel: '@testbench'
 
+# Only the tests in tests/Pennant run with Pennant.
+dont-discover:
+  - laravel/pennant
+
 providers:
   # Listed explicitly: a Pest run rewrites Testbench's package manifest without
   # the root package, and `scramble:export` would then find no Heckler routes.

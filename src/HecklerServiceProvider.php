@@ -48,7 +48,16 @@ class HecklerServiceProvider extends PackageServiceProvider
 
     protected function definition(): Package
     {
-        return Package::make('heckler', __NAMESPACE__)->label('Heckler')->server(HecklerServer::class);
+        return Package::make('heckler', __NAMESPACE__)
+            ->label('Heckler')
+            ->server(HecklerServer::class)
+            ->feature('feedback', config: 'enabled', default: true)
+            ->feature('submissions', config: 'submissions.enabled', default: true)
+            ->feature('attachments', config: 'attachments.enabled', default: false)
+            ->feature('triage', config: 'triage.enabled', default: true, everyone: true)
+            ->feature('filing', config: 'filing.enabled', default: false, everyone: true)
+            ->feature('notifications', config: 'notifications.enabled', default: true, everyone: true)
+            ->feature('sync-webhooks', config: 'sync.webhooks.enabled', default: true, everyone: true);
     }
 
     public function register(): void
