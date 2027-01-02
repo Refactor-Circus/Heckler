@@ -221,6 +221,9 @@ Each of these can be turned on and off. With [Laravel Pennant](https://laravel.c
 |---|---|---|---|
 | `heckler.api` | `routes.enabled` | on | The JSON API |
 | `heckler.mcp` | `mcp.web.enabled` | on | The web MCP server |
+| `heckler.history.api` | `keen.history.routes` | on | The route that lists this package's history, served through Keen |
+| `heckler.history.mcp` | `keen.history.mcp` | on | The history tool on the MCP server |
+| `heckler.cortex` | `cortex.enabled` | on | Offering the MCP server and its tools to agents, with Cortex installed. One value for everyone |
 | `heckler.feedback` | `enabled` | on | Everything: new reports, triage, filing and notifications |
 | `heckler.submissions` | `submissions.enabled` | on | Sending new reports |
 | `heckler.attachments` | `attachments.enabled` | off | Files on a new report |

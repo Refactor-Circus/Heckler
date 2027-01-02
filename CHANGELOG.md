@@ -8,7 +8,7 @@
 
 ### Changed
 
-- Requires `refactor-circus/keystone` `^4.1`.
+- Requires `refactor-circus/keystone` and `refactor-circus/keen` `^4.1`.
 - With Pennant installed, routes are always registered and answer 404 while their flag is off. Rebuild the route cache when upgrading. Without Pennant nothing changes.
 
 ## [v0.1.1](https://github.com/Refactor-Circus/Heckler/commits/main/compare/v0.1.0...v0.1.1) - 2026-12-30

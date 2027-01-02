@@ -10,7 +10,7 @@ use RefactorCircus\Heckler\Facades\Heckler;
 use RefactorCircus\Keystone\Features\Features;
 
 it('defines a flag for each of its features', function (): void {
-    expect(Feature::defined())->toContain('heckler.api', 'heckler.mcp', 'heckler.feedback', 'heckler.submissions', 'heckler.attachments', 'heckler.triage', 'heckler.filing', 'heckler.notifications', 'heckler.sync-webhooks');
+    expect(Feature::defined())->toContain('heckler.api', 'heckler.mcp', 'heckler.history.api', 'heckler.history.mcp', 'heckler.cortex', 'heckler.feedback', 'heckler.submissions', 'heckler.attachments', 'heckler.triage', 'heckler.filing', 'heckler.notifications', 'heckler.sync-webhooks');
 });
 
 it('takes reports from the one user whose flag is on', function (): void {

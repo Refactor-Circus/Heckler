@@ -28,7 +28,7 @@
         "laravel/passport": "^13.12",
         "refactor-circus/cortex": "^4.0",
         "refactor-circus/impex": "^4.0",
-        "refactor-circus/keen": "^4.0",
+        "refactor-circus/keen": "^4.1",
         "refactor-circus/keystone": "^4.1"
     },
     "require-dev": {
