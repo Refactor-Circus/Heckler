@@ -31,10 +31,14 @@ it('never names the packages it must not stand on', function (string $section, s
     expect((array) (composerManifest()[$section] ?? []))->not->toHaveKey($package);
 })->with(['require', 'require-dev', 'suggest'])->with([
     'refactor-circus/pennantplus',
-    'laravel/pennant',
     'refactor-circus/roster',
     'refactor-circus/atrium',
 ]);
+
+it('installs Pennant for its own tests only', function (): void {
+    expect((array) composerManifest()['require-dev'])->toHaveKey('laravel/pennant')
+        ->and((array) composerManifest()['require'])->not->toHaveKey('laravel/pennant');
+});
 
 it('only suggests ext-gd, which stripping image metadata alone needs', function (): void {
     expect((array) composerManifest()['require'])->not->toHaveKey('ext-gd')

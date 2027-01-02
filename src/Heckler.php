@@ -17,7 +17,7 @@ use RefactorCircus\Heckler\Domains\Triage\Contracts\Triager;
 use RefactorCircus\Heckler\Domains\Triage\Data\TriageDecision;
 use RefactorCircus\Heckler\Domains\Triage\Testing\FakeTriager;
 use RefactorCircus\Heckler\Support\Organization;
-use RefactorCircus\Keystone\Packages\PackageRegistry;
+use RefactorCircus\Keystone\Features\Features;
 use Throwable;
 use UnitEnum;
 
@@ -28,7 +28,7 @@ use UnitEnum;
  * provider. Heckler calls it every time it needs the answer, so nothing a
  * request decides is kept in this singleton (Octane-safe):
  *
- *     Heckler::gateUsing(fn (string $switch, ?Authenticatable $user): bool => Feature::for($user)->active('feedback'));
+ *     Heckler::gateUsing(fn (string $switch, ?Authenticatable $user): bool => $user === null || Plans::allow($user, $switch));
  *     Heckler::organizationUsing(fn (Authenticatable $user): ?Model => $user->currentTeam);
  */
 class Heckler
@@ -92,8 +92,8 @@ class Heckler
     }
 
     /**
-     * Whether a switch is on for the user: `heckler.enabled` first, then the
-     * host's gate.
+     * Whether a switch is on for the user: the `feedback` feature first
+     * (`heckler.enabled` without Pennant), then the host's gate.
      *
      * @throws InvalidArgumentException for a switch Heckler does not have
      */
@@ -103,7 +103,7 @@ class Heckler
             throw new InvalidArgumentException("Heckler has no [{$switch}] switch; use one of: ".implode(', ', self::SWITCHES).'.');
         }
 
-        if (! app(PackageRegistry::class)->get('heckler')->flag('enabled', true)) {
+        if (! app(Features::class)->activeFor('heckler.feedback', $user)) {
             return false;
         }
 

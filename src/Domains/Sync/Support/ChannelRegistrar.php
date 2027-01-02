@@ -11,6 +11,7 @@ use RefactorCircus\Heckler\Domains\Tracker\Contracts\Tracker;
 use RefactorCircus\Heckler\Domains\Tracker\Enums\TrackerCapability;
 use RefactorCircus\Heckler\Domains\Tracker\Exceptions\TrackerException;
 use RefactorCircus\Heckler\Domains\Tracker\Services\TrackerManager;
+use RefactorCircus\Keystone\Features\Features;
 
 /**
  * Merges the inbound Impex channel `heckler.{driver}` into `impex.channels`
@@ -82,13 +83,14 @@ final class ChannelRegistrar
 
     /**
      * The channel Heckler would register now, by name: none while a switch
-     * is off or the driver cannot receive webhooks.
+     * is off or the driver cannot receive webhooks. With Pennant the flag may
+     * change later, so the channel is there and SyncIssueFlow asks the flag.
      *
      * @return array<string, array<string, mixed>>
      */
     public function channels(): array
     {
-        if (! $this->enabled('heckler.impex.enabled') || ! $this->enabled('heckler.sync.webhooks.enabled')) {
+        if (! $this->enabled('heckler.impex.enabled') || ! app(Features::class)->registers('heckler.sync-webhooks')) {
             return [];
         }
 

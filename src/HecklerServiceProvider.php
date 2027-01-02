@@ -48,7 +48,21 @@ class HecklerServiceProvider extends PackageServiceProvider
 
     protected function definition(): Package
     {
-        return Package::make('heckler', __NAMESPACE__)->label('Heckler')->server(HecklerServer::class);
+        return Package::make('heckler', __NAMESPACE__)
+            ->label('Heckler')
+            ->server(HecklerServer::class)
+            ->feature('api', config: 'routes.enabled', default: true)
+            ->feature('mcp', config: 'mcp.web.enabled', default: true)
+            ->feature('history.api', config: 'keen.history.routes', default: false, strict: true)
+            ->feature('history.mcp', config: 'keen.history.mcp', default: false, strict: true)
+            ->feature('cortex', config: 'cortex.enabled', default: true, everyone: true)
+            ->feature('feedback', config: 'enabled', default: true)
+            ->feature('submissions', config: 'submissions.enabled', default: true)
+            ->feature('attachments', config: 'attachments.enabled', default: false)
+            ->feature('triage', config: 'triage.enabled', default: true, everyone: true)
+            ->feature('filing', config: 'filing.enabled', default: false, everyone: true)
+            ->feature('notifications', config: 'notifications.enabled', default: true, everyone: true)
+            ->feature('sync-webhooks', config: 'sync.webhooks.enabled', default: true, everyone: true);
     }
 
     public function register(): void

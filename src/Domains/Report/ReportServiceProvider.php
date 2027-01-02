@@ -21,6 +21,7 @@ use RefactorCircus\Heckler\Domains\Report\Http\Controllers\UnsubscribeController
 use RefactorCircus\Heckler\Domains\Report\Listeners\NotifyReporterListener;
 use RefactorCircus\Heckler\Domains\Report\Listeners\StartReportPipeline;
 use RefactorCircus\Heckler\Domains\Report\Models\ReportModel;
+use RefactorCircus\Keystone\Features\Features;
 use RefactorCircus\Keystone\Support\ServiceProvider;
 
 /**
@@ -62,13 +63,15 @@ class ReportServiceProvider extends ServiceProvider
      * (criterion 78): under the API prefix but outside its auth group, on
      * `heckler.routes.unsubscribe_middleware` (default `['api']`) plus
      * `signed`, whose signature is its authentication. GET shows a
-     * confirmation, POST (RFC 8058's one-click) withdraws consent.
+     * confirmation, POST (RFC 8058's one-click) withdraws consent. With
+     * Pennant it stays open while the `heckler.api` flag is off: mail already
+     * sent must keep its way out.
      */
     private function loadUnsubscribeRoute(): void
     {
         $package = $this->package();
 
-        if (! $package->flag('routes.enabled', true) || $this->routesAreCached()) {
+        if (! $this->app->make(Features::class)->registers('heckler.api') || $this->routesAreCached()) {
             return;
         }
 

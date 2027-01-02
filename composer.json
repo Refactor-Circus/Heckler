@@ -28,13 +28,14 @@
         "laravel/passport": "^13.12",
         "refactor-circus/cortex": "^4.0",
         "refactor-circus/impex": "^4.0",
-        "refactor-circus/keen": "^4.0",
-        "refactor-circus/keystone": "^4.0"
+        "refactor-circus/keen": "^4.1",
+        "refactor-circus/keystone": "^4.1"
     },
     "require-dev": {
         "dedoc/scramble": "^0.13.55",
         "larastan/larastan": "^3.13",
         "laravel/pao": "^1.1.5",
+        "laravel/pennant": "^1.26",
         "laravel/pint": "^1.32.1, !=1.32.2",
         "orchestra/testbench": "^11.3",
         "pestphp/pest": "^5.3.4",

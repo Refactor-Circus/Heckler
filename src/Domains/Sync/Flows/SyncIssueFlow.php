@@ -9,6 +9,7 @@ use RefactorCircus\Heckler\Domains\Tracker\Contracts\ReceivesWebhooks;
 use RefactorCircus\Heckler\Domains\Tracker\Enums\TrackerCapability;
 use RefactorCircus\Heckler\Domains\Tracker\Services\TrackerManager;
 use RefactorCircus\Impex\Domains\Flow\Support\Flow;
+use RefactorCircus\Keystone\Packages\PackageRegistry;
 
 /**
  * `heckler-sync-issue`: what a signed tracker webhook starts, through the
@@ -19,7 +20,8 @@ use RefactorCircus\Impex\Domains\Flow\Support\Flow;
  * issue with `Tracker::find()`. That step is tried once, so a delivery
  * costs at most one `find()` (criterion 68); an issue the step could not
  * read (a rate limit, an outage) is caught up by `heckler:sync`. A payload
- * that names no issue key ends the run with nothing done.
+ * that names no issue key ends the run with nothing done, as does any while
+ * the `sync-webhooks` feature is off.
  */
 final class SyncIssueFlow extends Flow
 {
@@ -35,6 +37,10 @@ final class SyncIssueFlow extends Flow
      */
     public function handle(array $payload = []): array
     {
+        if (! app(PackageRegistry::class)->get('heckler')->active('sync-webhooks')) {
+            return ['event' => null, 'issue' => null, 'synced' => false];
+        }
+
         $tracker = $this->trackers->driver();
 
         if (! $tracker instanceof ReceivesWebhooks || ! $tracker->supports(TrackerCapability::ReceivesWebhooks)) {

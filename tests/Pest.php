@@ -12,6 +12,7 @@ use RefactorCircus\Heckler\Domains\Report\Models\ReportModel;
 use RefactorCircus\Heckler\Domains\Report\Support\Pipeline;
 use RefactorCircus\Heckler\Mcp\HecklerServer;
 use RefactorCircus\Heckler\Support\Authorization\HecklerAbilities;
+use RefactorCircus\Heckler\Tests\PennantTestCase;
 use RefactorCircus\Heckler\Tests\TestCase;
 use RefactorCircus\Keystone\Testing\FakePermissions;
 use RefactorCircus\Keystone\Testing\McpTools;
@@ -19,6 +20,7 @@ use RefactorCircus\Keystone\Testing\Parity;
 
 // Unit stays framework-free (testing/test-layers).
 uses(TestCase::class)->in('Feature');
+uses(PennantTestCase::class)->in('Pennant');
 
 /**
  * Lets a test boot the application again with config set before the

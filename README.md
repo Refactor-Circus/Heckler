@@ -211,20 +211,32 @@ use RefactorCircus\Heckler\Facades\Heckler;
 Heckler::gateUsing(fn (string $switch, ?Authenticatable $user): bool => ...);
 ```
 
-With no gate every switch passes; with `heckler.enabled` off none does. Heckler never requires Pennant. If your app uses [PennantPlus](https://github.com/Refactor-Circus/PennantPlus), whose driver layers per-user values over one global value, the gate can be a flag per switch, set in your app:
+With no gate every switch passes; with `heckler.enabled` off none does. The gate is asked on top of the [feature flags](#features), and either can say no. A queued job asks with a null user.
 
-```php
-// app/Providers/AppServiceProvider.php, in the host app
-use Laravel\Pennant\Feature;
+## Features
 
-Feature::define('heckler-feedback', fn (?User $user): bool => true);
-Feature::define('heckler-submit', fn (?User $user): bool => true);
-Feature::define('heckler-filing', fn (?User $user): bool => false);
+Each of these can be turned on and off. With [Laravel Pennant](https://laravel.com/docs/pennant) installed the flag decides, for everyone or for one user, and the config switch is only its starting value: once Pennant has stored a flag, change the flag and not the config. Without Pennant the config switch decides.
 
-Heckler::gateUsing(fn (string $switch, ?Authenticatable $user): bool => Feature::for($user)->active("heckler-{$switch}"));
-```
+| Flag | Config switch in `config/heckler.php` | Default | What it covers |
+|---|---|---|---|
+| `heckler.api` | `routes.enabled` | on | The JSON API |
+| `heckler.mcp` | `mcp.web.enabled` | on | The web MCP server |
+| `heckler.history.api` | `keen.history.routes` | on | The route that lists this package's history, served through Keen |
+| `heckler.history.mcp` | `keen.history.mcp` | on | The history tool on the MCP server |
+| `heckler.cortex` | `cortex.enabled` | on | Offering the MCP server and its tools to agents, with Cortex installed. One value for everyone |
+| `heckler.feedback` | `enabled` | on | Everything: new reports, triage, filing and notifications |
+| `heckler.submissions` | `submissions.enabled` | on | Sending new reports |
+| `heckler.attachments` | `attachments.enabled` | off | Files on a new report |
+| `heckler.triage` | `triage.enabled` | on | Triage by the model; off, reports go on untriaged |
+| `heckler.filing` | `filing.enabled` | off | Writing to the issue tracker |
+| `heckler.notifications` | `notifications.enabled` | on | Telling the reporter when a report moves on |
+| `heckler.sync-webhooks` | `sync.webhooks.enabled` | on | Syncing from the tracker's webhooks |
 
-A queued job asks with a null user, which is the flag's global value.
+`Feature::for(null)->activate('heckler.api')` sets a flag for everyone, and `Feature::for($user)->activate(...)` for one user. Pennant's own `database` store keeps what it has already given each user, so there also call `Feature::activateForEveryone('heckler.api')`. With Pennant every route is registered and answers 404 while its flag is off. A flag says whether a feature exists; permissions still decide who may use it. `triage`, `filing`, `notifications` and `sync-webhooks` have one value for everyone: they run in queued jobs, where no one is signed in, so a value set for one user is ignored.
+
+To open Heckler to some users first, leave `heckler.feedback` on for everyone and turn `heckler.submissions` on only for them. The jobs that triage and file a report ask for `heckler.feedback` with no user, so a report sent while it is on for its reporter alone would wait.
+
+With Pennant, the signed unsubscribe link in Heckler's mail keeps working while `heckler.api` is off. Images can only be stripped of their metadata with GD, which Heckler checks at boot while `heckler.attachments.enabled` is on; if you turn attachments on with the flag alone, install GD first.
 
 ## Host hooks
 

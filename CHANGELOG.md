@@ -2,6 +2,15 @@
 
 ## [Unreleased](https://github.com/Refactor-Circus/Heckler/commits/main/compare/v0.1.1...HEAD)
 
+### Added
+
+- Every feature can be turned on and off with a [Laravel Pennant](https://laravel.com/docs/pennant) flag, `heckler.{feature}`, starting at its config switch. Without Pennant the config switches decide, as before. See "Features" in the README.
+
+### Changed
+
+- Requires `refactor-circus/keystone` and `refactor-circus/keen` `^4.1`.
+- With Pennant installed, routes are always registered and answer 404 while their flag is off. Rebuild the route cache when upgrading. Without Pennant nothing changes.
+
 ## [v0.1.1](https://github.com/Refactor-Circus/Heckler/commits/main/compare/v0.1.0...v0.1.1) - 2026-12-30
 
 Released as v0.1.1, a patch release with no change for consumers.
