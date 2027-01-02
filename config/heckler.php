@@ -639,6 +639,9 @@ return [
     | enabled: On by default (HECKLER_AUDIT_ENABLED). Off, Keen records
     |          nothing of Heckler's.
     |
+    | With Laravel Pennant, `audit.enabled` is only the starting value of the
+    | `heckler.keen` flag, which then decides, for everyone.
+    |
     */
 
     'audit' => [

@@ -63,6 +63,7 @@ class HecklerServiceProvider extends PackageServiceProvider
             ->feature('filing', config: 'filing.enabled', default: false, everyone: true)
             ->feature('notifications', config: 'notifications.enabled', default: true, everyone: true)
             ->feature('sync-webhooks', config: 'sync.webhooks.enabled', default: true, everyone: true)
+            ->feature('keen', config: 'audit.enabled', default: true, everyone: true)
             ->feature('spotlight', config: 'spotlight.enabled', default: true);
     }
 

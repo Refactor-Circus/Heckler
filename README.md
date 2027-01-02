@@ -397,6 +397,7 @@ People read their own reports. The abilities, defined in Keystone's `Abilities` 
 | `heckler.reports.view-any` | Read every report and the inbox. | admin |
 | `heckler.reports.manage` | Approve, retry and dismiss reports, and write their public note. | admin |
 | `heckler.audit.view` | Read Heckler's whole history in Keen. | admin |
+| `heckler.keen` | `audit.enabled` | on |
 | `heckler.spotlight` | `spotlight.enabled` | on |
 
 A report's history needs `view` on it. Consent is always the owner's alone. With `heckler.authorization.enabled` off, every signed-in user passes every check except consent; leave it on in production.
