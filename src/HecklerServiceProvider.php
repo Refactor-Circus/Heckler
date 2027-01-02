@@ -62,7 +62,8 @@ class HecklerServiceProvider extends PackageServiceProvider
             ->feature('triage', config: 'triage.enabled', default: true, everyone: true)
             ->feature('filing', config: 'filing.enabled', default: false, everyone: true)
             ->feature('notifications', config: 'notifications.enabled', default: true, everyone: true)
-            ->feature('sync-webhooks', config: 'sync.webhooks.enabled', default: true, everyone: true);
+            ->feature('sync-webhooks', config: 'sync.webhooks.enabled', default: true, everyone: true)
+            ->feature('spotlight', config: 'spotlight.enabled', default: true);
     }
 
     public function register(): void

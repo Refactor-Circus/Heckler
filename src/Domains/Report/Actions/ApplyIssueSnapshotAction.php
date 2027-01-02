@@ -9,6 +9,7 @@ use RefactorCircus\Heckler\Domains\Report\Enums\PublicStatus;
 use RefactorCircus\Heckler\Domains\Report\Enums\ReportStatus;
 use RefactorCircus\Heckler\Domains\Report\Events\IssueSnapshotAppliedActionEvent;
 use RefactorCircus\Heckler\Domains\Report\Events\IssueSnapshotApplyingActionEvent;
+use RefactorCircus\Heckler\Domains\Report\Events\IssueSnapshotApplyingFailedActionEvent;
 use RefactorCircus\Heckler\Domains\Report\Events\ReportIssueLostActionEvent;
 use RefactorCircus\Heckler\Domains\Report\Events\ReportPublicStatusChangedActionEvent;
 use RefactorCircus\Heckler\Domains\Report\Models\ReportModel;
@@ -16,6 +17,7 @@ use RefactorCircus\Heckler\Domains\Tracker\Values\IssueSnapshot;
 use RefactorCircus\Heckler\Domains\Tracker\Values\TrackerTarget;
 use RefactorCircus\Heckler\Support\Tables;
 use RefactorCircus\Keystone\Actions\Action;
+use Throwable;
 
 /**
  * Apply an issue's state, as the tracker answered it just now, to every
@@ -44,17 +46,25 @@ final class ApplyIssueSnapshotAction extends Action
      */
     protected function handle(TrackerTarget $target, string $issueKey, ?IssueSnapshot $snapshot): int
     {
-        IssueSnapshotApplyingActionEvent::dispatch($target->driver, $issueKey, $snapshot instanceof IssueSnapshot);
+        $announced = [$target->driver, $issueKey, $snapshot instanceof IssueSnapshot];
 
-        /** @var array{reports: int, changed: list<array{reference: string, from: PublicStatus, to: PublicStatus}>, lost: list<array{id: string, reference: string}>} $result */
-        $result = Tables::db()->transaction(fn (): array => $this->apply($target->driver, $issueKey, $snapshot));
+        IssueSnapshotApplyingActionEvent::dispatch(...$announced);
 
-        foreach ($result['changed'] as $change) {
-            ReportPublicStatusChangedActionEvent::dispatch($change['reference'], $change['from'], $change['to']);
-        }
+        try {
+            /** @var array{reports: int, changed: list<array{reference: string, from: PublicStatus, to: PublicStatus}>, lost: list<array{id: string, reference: string}>} $result */
+            $result = Tables::db()->transaction(fn (): array => $this->apply($target->driver, $issueKey, $snapshot));
 
-        foreach ($result['lost'] as $lost) {
-            ReportIssueLostActionEvent::dispatch($lost['id'], $lost['reference'], $target->driver, $issueKey);
+            foreach ($result['changed'] as $change) {
+                ReportPublicStatusChangedActionEvent::dispatch($change['reference'], $change['from'], $change['to']);
+            }
+
+            foreach ($result['lost'] as $lost) {
+                ReportIssueLostActionEvent::dispatch($lost['id'], $lost['reference'], $target->driver, $issueKey);
+            }
+        } catch (Throwable $exception) {
+            IssueSnapshotApplyingFailedActionEvent::dispatch($exception, ...$announced);
+
+            throw $exception;
         }
 
         IssueSnapshotAppliedActionEvent::dispatch($target->driver, $issueKey, $snapshot?->state, $result['reports'], count($result['changed']));

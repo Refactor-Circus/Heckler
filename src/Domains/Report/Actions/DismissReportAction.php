@@ -8,10 +8,12 @@ use Illuminate\Validation\ValidationException;
 use RefactorCircus\Heckler\Domains\Report\Enums\ReportStatus;
 use RefactorCircus\Heckler\Domains\Report\Events\ReportDismissedActionEvent;
 use RefactorCircus\Heckler\Domains\Report\Events\ReportDismissingActionEvent;
+use RefactorCircus\Heckler\Domains\Report\Events\ReportDismissingFailedActionEvent;
 use RefactorCircus\Heckler\Domains\Report\Models\ReportModel;
 use RefactorCircus\Heckler\Domains\Report\Support\PublicNote;
 use RefactorCircus\Heckler\Support\Tables;
 use RefactorCircus\Keystone\Actions\Action;
+use Throwable;
 
 /**
  * Close a report without filing it (criterion 22): from any status that
@@ -51,10 +53,18 @@ final class DismissReportAction extends Action
      */
     protected function handle(ReportModel $report, ?string $reason = null, ?string $publicNote = null): ReportModel
     {
-        ReportDismissingActionEvent::dispatch($report->id, $report->reference, $reason);
+        $announced = [$report->id, $report->reference, $reason];
 
-        $from = $report->public_status;
-        $report = $this->perform($report, $reason, $publicNote);
+        ReportDismissingActionEvent::dispatch(...$announced);
+
+        try {
+            $from = $report->public_status;
+            $report = $this->perform($report, $reason, $publicNote);
+        } catch (Throwable $exception) {
+            ReportDismissingFailedActionEvent::dispatch($exception, ...$announced);
+
+            throw $exception;
+        }
 
         ReportDismissedActionEvent::dispatch($report->id, $report->reference, $from, $report->public_status, $report->public_note !== null);
 

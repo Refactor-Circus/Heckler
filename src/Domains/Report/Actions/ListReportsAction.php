@@ -10,8 +10,10 @@ use Illuminate\Database\Eloquent\Builder;
 use RefactorCircus\Heckler\Domains\Report\Data\ListReportsData;
 use RefactorCircus\Heckler\Domains\Report\Events\ReportsListedActionEvent;
 use RefactorCircus\Heckler\Domains\Report\Events\ReportsListingActionEvent;
+use RefactorCircus\Heckler\Domains\Report\Events\ReportsListingFailedActionEvent;
 use RefactorCircus\Heckler\Domains\Report\Models\ReportModel;
 use RefactorCircus\Keystone\Actions\Action;
+use Throwable;
 
 /**
  * Reports, a cursor page at a time (criterion 27): one person's, or every
@@ -29,7 +31,13 @@ final class ListReportsAction extends Action
     {
         ReportsListingActionEvent::dispatch($data);
 
-        $result = $this->perform($data, $owner);
+        try {
+            $result = $this->perform($data, $owner);
+        } catch (Throwable $exception) {
+            ReportsListingFailedActionEvent::dispatch($exception, $data);
+
+            throw $exception;
+        }
 
         ReportsListedActionEvent::dispatch($data);
 

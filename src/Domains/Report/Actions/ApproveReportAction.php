@@ -12,6 +12,7 @@ use RefactorCircus\Heckler\Domains\Report\Enums\ReportStatus;
 use RefactorCircus\Heckler\Domains\Report\Enums\TriageOutcome;
 use RefactorCircus\Heckler\Domains\Report\Events\ReportApprovedActionEvent;
 use RefactorCircus\Heckler\Domains\Report\Events\ReportApprovingActionEvent;
+use RefactorCircus\Heckler\Domains\Report\Events\ReportApprovingFailedActionEvent;
 use RefactorCircus\Heckler\Domains\Report\Models\ReportModel;
 use RefactorCircus\Heckler\Domains\Report\Support\Pipeline;
 use RefactorCircus\Heckler\Domains\Report\Support\PublicNote;
@@ -21,6 +22,7 @@ use RefactorCircus\Heckler\Heckler;
 use RefactorCircus\Heckler\Support\Tables;
 use RefactorCircus\Keystone\Actions\Action;
 use RefactorCircus\Keystone\Packages\PackageRegistry;
+use Throwable;
 
 /**
  * A person approves a report for filing (criterion 18): from
@@ -45,11 +47,19 @@ final class ApproveReportAction extends Action
      */
     protected function handle(ReportModel $report, ApproveReportData $data, Authenticatable $reviewer): ReportModel
     {
-        ReportApprovingActionEvent::dispatch($report->id, $report->reference, $data->decision?->value);
+        $announced = [$report->id, $report->reference, $data->decision?->value];
 
-        $report = $this->perform($report, $data, $reviewer);
+        ReportApprovingActionEvent::dispatch(...$announced);
 
-        $this->pipeline->dispatchFiling($report);
+        try {
+            $report = $this->perform($report, $data, $reviewer);
+
+            $this->pipeline->dispatchFiling($report);
+        } catch (Throwable $exception) {
+            ReportApprovingFailedActionEvent::dispatch($exception, ...$announced);
+
+            throw $exception;
+        }
 
         ReportApprovedActionEvent::dispatch($report->id, $report->reference);
 

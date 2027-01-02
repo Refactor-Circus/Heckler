@@ -10,9 +10,11 @@ use Illuminate\Validation\ValidationException;
 use RefactorCircus\Heckler\Domains\Report\Data\UpdateContactConsentData;
 use RefactorCircus\Heckler\Domains\Report\Events\ReportConsentUpdatedActionEvent;
 use RefactorCircus\Heckler\Domains\Report\Events\ReportConsentUpdatingActionEvent;
+use RefactorCircus\Heckler\Domains\Report\Events\ReportConsentUpdatingFailedActionEvent;
 use RefactorCircus\Heckler\Domains\Report\Models\ReportModel;
 use RefactorCircus\Heckler\Support\Tables;
 use RefactorCircus\Keystone\Actions\Action;
+use Throwable;
 
 /**
  * The reporter gives or withdraws consent to be told about their report,
@@ -29,9 +31,17 @@ final class UpdateContactConsentAction extends Action
      */
     protected function handle(ReportModel $report, UpdateContactConsentData $data, Authenticatable $user): ReportModel
     {
-        ReportConsentUpdatingActionEvent::dispatch($report->id, $report->reference, $data->contactConsent);
+        $announced = [$report->id, $report->reference, $data->contactConsent];
 
-        $report = $this->perform($report, $data, $user);
+        ReportConsentUpdatingActionEvent::dispatch(...$announced);
+
+        try {
+            $report = $this->perform($report, $data, $user);
+        } catch (Throwable $exception) {
+            ReportConsentUpdatingFailedActionEvent::dispatch($exception, ...$announced);
+
+            throw $exception;
+        }
 
         ReportConsentUpdatedActionEvent::dispatch($report->id, $report->reference, $report->contact_consent);
 

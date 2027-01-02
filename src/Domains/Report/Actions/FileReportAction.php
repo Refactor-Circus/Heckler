@@ -13,6 +13,7 @@ use RefactorCircus\Heckler\Domains\Report\Enums\ReportStatus;
 use RefactorCircus\Heckler\Domains\Report\Enums\TriageOutcome;
 use RefactorCircus\Heckler\Domains\Report\Events\ReportFiledActionEvent;
 use RefactorCircus\Heckler\Domains\Report\Events\ReportFilingActionEvent;
+use RefactorCircus\Heckler\Domains\Report\Events\ReportFilingFailedActionEvent;
 use RefactorCircus\Heckler\Domains\Report\Models\ReportModel;
 use RefactorCircus\Heckler\Domains\Report\Support\IssueBodyBuilder;
 use RefactorCircus\Heckler\Domains\Tracker\Contracts\LinksIssues;
@@ -29,6 +30,7 @@ use RefactorCircus\Heckler\Domains\Triage\Data\TriageDecision;
 use RefactorCircus\Heckler\Exceptions\PseudonymKeyMissingException;
 use RefactorCircus\Heckler\Support\Tables;
 use RefactorCircus\Keystone\Actions\Action;
+use Throwable;
 
 /**
  * Write a report to the tracker (criteria 20, 21, 61): every tracker write
@@ -67,30 +69,38 @@ final class FileReportAction extends Action
      */
     protected function handle(ReportModel $report, TriageDecision $decision): ReportModel
     {
-        ReportFilingActionEvent::dispatch($report->id, $report->reference, $decision->outcome, $decision->duplicateOf);
+        $announced = [$report->id, $report->reference, $decision->outcome, $decision->duplicateOf];
 
-        $tracker = app(Tracker::class);
+        ReportFilingActionEvent::dispatch(...$announced);
 
-        // Built before any write, so a missing pseudonym key writes nothing.
-        $this->bodies->facts($report);
+        try {
+            $tracker = app(Tracker::class);
 
-        $existing = $tracker->supports(TrackerCapability::NativeIdempotency) ? null : $tracker->findByIdempotencyKey($report->idempotency_key);
+            // Built before any write, so a missing pseudonym key writes nothing.
+            $this->bodies->facts($report);
 
-        if ($existing !== null) {
-            return $this->record($report, $tracker, TriageOutcome::New, $existing, alreadyFiled: true, relatedKey: $decision->relatedTo);
-        }
+            $existing = $tracker->supports(TrackerCapability::NativeIdempotency) ? null : $tracker->findByIdempotencyKey($report->idempotency_key);
 
-        if ($decision->isDuplicate()) {
-            $filed = $this->comment($report, $tracker, $decision);
-
-            if ($filed !== null) {
-                return $filed;
+            if ($existing !== null) {
+                return $this->record($report, $tracker, TriageOutcome::New, $existing, alreadyFiled: true, relatedKey: $decision->relatedTo);
             }
 
-            $decision = $decision->asNew();
-        }
+            if ($decision->isDuplicate()) {
+                $filed = $this->comment($report, $tracker, $decision);
 
-        return $this->create($report, $tracker, $decision);
+                if ($filed !== null) {
+                    return $filed;
+                }
+
+                $decision = $decision->asNew();
+            }
+
+            return $this->create($report, $tracker, $decision);
+        } catch (Throwable $exception) {
+            ReportFilingFailedActionEvent::dispatch($exception, ...$announced);
+
+            throw $exception;
+        }
     }
 
     /**

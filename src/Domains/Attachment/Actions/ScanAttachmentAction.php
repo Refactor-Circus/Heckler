@@ -8,6 +8,7 @@ use Illuminate\Support\Carbon;
 use RefactorCircus\Heckler\Domains\Attachment\Enums\ScanStatus;
 use RefactorCircus\Heckler\Domains\Attachment\Events\AttachmentScannedActionEvent;
 use RefactorCircus\Heckler\Domains\Attachment\Events\AttachmentScanningActionEvent;
+use RefactorCircus\Heckler\Domains\Attachment\Events\AttachmentScanningFailedActionEvent;
 use RefactorCircus\Heckler\Domains\Attachment\Models\AttachmentModel;
 use RefactorCircus\Heckler\Domains\Attachment\Values\ScanResult;
 use RefactorCircus\Heckler\Heckler;
@@ -27,9 +28,17 @@ final class ScanAttachmentAction extends Action
 
     protected function handle(AttachmentModel $attachment): AttachmentModel
     {
-        AttachmentScanningActionEvent::dispatch($attachment->id, $attachment->report_id);
+        $announced = [$attachment->id, $attachment->report_id];
 
-        $attachment = $this->perform($attachment);
+        AttachmentScanningActionEvent::dispatch(...$announced);
+
+        try {
+            $attachment = $this->perform($attachment);
+        } catch (Throwable $exception) {
+            AttachmentScanningFailedActionEvent::dispatch($exception, ...$announced);
+
+            throw $exception;
+        }
 
         AttachmentScannedActionEvent::dispatch($attachment->id, $attachment->report_id, $attachment->scan_status);
 

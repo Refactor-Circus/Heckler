@@ -13,6 +13,7 @@ use Illuminate\Validation\ValidationException;
 use RefactorCircus\Heckler\Domains\Attachment\Enums\ScanStatus;
 use RefactorCircus\Heckler\Domains\Attachment\Events\AttachmentsStoredActionEvent;
 use RefactorCircus\Heckler\Domains\Attachment\Events\AttachmentsStoringActionEvent;
+use RefactorCircus\Heckler\Domains\Attachment\Events\AttachmentsStoringFailedActionEvent;
 use RefactorCircus\Heckler\Domains\Attachment\Jobs\ScanAttachmentJob;
 use RefactorCircus\Heckler\Domains\Attachment\Models\AttachmentModel;
 use RefactorCircus\Heckler\Domains\Attachment\Support\AttachmentName;
@@ -53,9 +54,17 @@ final class StoreAttachmentsAction extends Action
      */
     protected function handle(string $reportId, array $files): Collection
     {
-        AttachmentsStoringActionEvent::dispatch($reportId, count($files));
+        $announced = [$reportId, count($files)];
 
-        $attachments = $this->perform($reportId, $files);
+        AttachmentsStoringActionEvent::dispatch(...$announced);
+
+        try {
+            $attachments = $this->perform($reportId, $files);
+        } catch (Throwable $exception) {
+            AttachmentsStoringFailedActionEvent::dispatch($exception, ...$announced);
+
+            throw $exception;
+        }
 
         AttachmentsStoredActionEvent::dispatch($reportId, array_values(array_map(
             fn (AttachmentModel $attachment): string => $attachment->id,

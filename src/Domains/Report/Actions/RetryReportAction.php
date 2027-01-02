@@ -10,10 +10,12 @@ use Illuminate\Validation\ValidationException;
 use RefactorCircus\Heckler\Domains\Report\Enums\ReportStatus;
 use RefactorCircus\Heckler\Domains\Report\Events\ReportRetriedActionEvent;
 use RefactorCircus\Heckler\Domains\Report\Events\ReportRetryingActionEvent;
+use RefactorCircus\Heckler\Domains\Report\Events\ReportRetryingFailedActionEvent;
 use RefactorCircus\Heckler\Domains\Report\Models\ReportModel;
 use RefactorCircus\Heckler\Domains\Report\Support\Pipeline;
 use RefactorCircus\Heckler\Support\Tables;
 use RefactorCircus\Keystone\Actions\Action;
+use Throwable;
 
 /**
  * Send a report back through the pipeline (criterion 23): a `deferred` or
@@ -45,11 +47,17 @@ final class RetryReportAction extends Action
     {
         ReportRetryingActionEvent::dispatch($report->id, $report->reference);
 
-        $stage = $this->perform($report);
+        try {
+            $stage = $this->perform($report);
 
-        $stage === self::TRIAGE
-            ? $this->pipeline->dispatchTriage($report)
-            : $this->pipeline->dispatchFiling($report);
+            $stage === self::TRIAGE
+                ? $this->pipeline->dispatchTriage($report)
+                : $this->pipeline->dispatchFiling($report);
+        } catch (Throwable $exception) {
+            ReportRetryingFailedActionEvent::dispatch($exception, $report->id, $report->reference);
+
+            throw $exception;
+        }
 
         ReportRetriedActionEvent::dispatch($report->id, $report->reference, $stage);
 

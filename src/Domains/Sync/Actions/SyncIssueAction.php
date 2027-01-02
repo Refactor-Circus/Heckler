@@ -7,10 +7,12 @@ namespace RefactorCircus\Heckler\Domains\Sync\Actions;
 use RefactorCircus\Heckler\Domains\Report\Actions\ApplyIssueSnapshotAction;
 use RefactorCircus\Heckler\Domains\Sync\Events\IssueSyncedActionEvent;
 use RefactorCircus\Heckler\Domains\Sync\Events\IssueSyncingActionEvent;
+use RefactorCircus\Heckler\Domains\Sync\Events\IssueSyncingFailedActionEvent;
 use RefactorCircus\Heckler\Domains\Tracker\Exceptions\TrackerException;
 use RefactorCircus\Heckler\Domains\Tracker\Services\TrackerManager;
 use RefactorCircus\Heckler\Domains\Tracker\Values\TrackerTarget;
 use RefactorCircus\Keystone\Actions\Action;
+use Throwable;
 
 /**
  * Re-read one issue through `Tracker::find()`, the only source of truth,
@@ -39,10 +41,16 @@ final class SyncIssueAction extends Action
     {
         IssueSyncingActionEvent::dispatch($target->driver, $key);
 
-        $snapshot = $this->trackers->driver($target->driver)->find($key);
+        try {
+            $snapshot = $this->trackers->driver($target->driver)->find($key);
 
-        /** @var int $reports */
-        $reports = $this->apply->execute($target, $key, $snapshot);
+            /** @var int $reports */
+            $reports = $this->apply->execute($target, $key, $snapshot);
+        } catch (Throwable $exception) {
+            IssueSyncingFailedActionEvent::dispatch($exception, $target->driver, $key);
+
+            throw $exception;
+        }
 
         IssueSyncedActionEvent::dispatch($target->driver, $key, $snapshot !== null, $snapshot?->state, $reports);
 

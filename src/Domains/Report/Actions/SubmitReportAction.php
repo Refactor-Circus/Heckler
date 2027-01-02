@@ -18,6 +18,7 @@ use RefactorCircus\Heckler\Domains\Report\Data\SubmitReportData;
 use RefactorCircus\Heckler\Domains\Report\Enums\ReportStatus;
 use RefactorCircus\Heckler\Domains\Report\Events\ReportSubmittedActionEvent;
 use RefactorCircus\Heckler\Domains\Report\Events\ReportSubmittingActionEvent;
+use RefactorCircus\Heckler\Domains\Report\Events\ReportSubmittingFailedActionEvent;
 use RefactorCircus\Heckler\Domains\Report\Models\ReportModel;
 use RefactorCircus\Heckler\Domains\Report\Support\ReportContext;
 use RefactorCircus\Heckler\Support\Organization;
@@ -53,9 +54,17 @@ final class SubmitReportAction extends Action
     {
         $type = $this->type($data->type);
 
-        ReportSubmittingActionEvent::dispatch($type, $data->contactConsent, count($data->attachments ?? []));
+        $announced = [$type, $data->contactConsent, count($data->attachments ?? [])];
 
-        $report = $this->perform($data, $user, $type);
+        ReportSubmittingActionEvent::dispatch(...$announced);
+
+        try {
+            $report = $this->perform($data, $user, $type);
+        } catch (Throwable $exception) {
+            ReportSubmittingFailedActionEvent::dispatch($exception, ...$announced);
+
+            throw $exception;
+        }
 
         ReportSubmittedActionEvent::dispatch($report->id, $report->reference);
 

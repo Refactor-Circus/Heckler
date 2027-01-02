@@ -11,8 +11,10 @@ use RefactorCircus\Heckler\Domains\Triage\Data\TriageDecision;
 use RefactorCircus\Heckler\Domains\Triage\Data\TriageReportData;
 use RefactorCircus\Heckler\Domains\Triage\Events\ReportTriagedActionEvent;
 use RefactorCircus\Heckler\Domains\Triage\Events\ReportTriagingActionEvent;
+use RefactorCircus\Heckler\Domains\Triage\Events\ReportTriagingFailedActionEvent;
 use RefactorCircus\Heckler\Support\Redaction\Redactor;
 use RefactorCircus\Keystone\Actions\Action;
+use Throwable;
 
 /**
  * Triage one report (criteria 37–44): redact the message, hand it with the
@@ -41,7 +43,13 @@ final class TriageReportAction extends Action
     {
         ReportTriagingActionEvent::dispatch($data->reference, $data->type);
 
-        $decision = $this->triager->triage($this->redact($data), $data->type, self::pagePath($data->page));
+        try {
+            $decision = $this->triager->triage($this->redact($data), $data->type, self::pagePath($data->page));
+        } catch (Throwable $exception) {
+            ReportTriagingFailedActionEvent::dispatch($exception, $data->reference, $data->type);
+
+            throw $exception;
+        }
 
         ReportTriagedActionEvent::dispatch(
             $data->reference,
